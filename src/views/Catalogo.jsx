@@ -20,7 +20,6 @@ import Aviso from '../components/Aviso';
 import TarjetaEsqueleto from '../components/TarjetaEsqueleto';
 import Vacio from '../components/Vacio';
 import { obtenerProductos } from '../api/productos';
-import { obtenerCategorias } from '../api/categorias';
 import Icono from '../components/Icono';
 import fotoPortada from '../assets/portada.jpg';
 
@@ -44,10 +43,13 @@ const SIN_FILTROS = {
   onlyAvailable: false,
 };
 
-function Catalogo({ usuario, alAgregar }) {
+/**
+ * Las categorías (para los chips) llegan por props: las pide App una sola vez,
+ * porque también las usa el pie de página.
+ */
+function Catalogo({ usuario, categorias, alAgregar }) {
   // --- Datos que mostramos ---
   const [productos, setProductos] = useState([]);
-  const [categorias, setCategorias] = useState([]);
   const [totalPaginas, setTotalPaginas] = useState(0);
   const [totalProductos, setTotalProductos] = useState(null);
 
@@ -80,30 +82,17 @@ function Catalogo({ usuario, alAgregar }) {
   const [agregandoId, setAgregandoId] = useState(null);
 
   /* ------------------------------------------------------------------
-     Las categorías se piden UNA sola vez, cuando el componente se monta.
-     Por eso el array de dependencias va vacío: [].
-     ------------------------------------------------------------------ */
-  useEffect(() => {
-    obtenerCategorias()
-      .then((pagina) => setCategorias(pagina.content ?? []))
-      .catch(() => {
-        // Si fallan las categorías el catálogo igual funciona: simplemente no
-        // se ven los chips. No vale la pena romper toda la pantalla por eso.
-        setCategorias([]);
-      });
-  }, []);
-
-  /* ------------------------------------------------------------------
      Los productos se vuelven a pedir cada vez que cambia algún filtro o la
      página. Eso es lo que dice el array de dependencias.
 
-     El flag "cancelado" evita un problema clásico: si el usuario cambia el
-     filtro dos veces rápido, podrían volver las dos respuestas y la primera
-     (más lenta) pisar a la segunda. Con esto, cuando el efecto se vuelve a
-     ejecutar, la respuesta vieja se descarta.
+     El AbortController evita dos problemas cuando el usuario cambia el
+     filtro dos veces rápido: que la primera respuesta (más lenta) pise a la
+     segunda, y que el navegador siga descargando una página de productos que
+     ya nadie va a ver. Cuando el efecto se vuelve a ejecutar, la limpieza
+     cancela la request vieja.
      ------------------------------------------------------------------ */
   useEffect(() => {
-    let cancelado = false;
+    const control = new AbortController();
 
     setCargando(true);
     setError('');
@@ -114,9 +103,9 @@ function Catalogo({ usuario, alAgregar }) {
       sort: orden,
       page: pagina,
       size: POR_PAGINA,
-    })
+    }, control.signal)
       .then((respuesta) => {
-        if (cancelado) return;
+        if (control.signal.aborted) return;
 
         // El backend devuelve un Page de Spring: los productos vienen adentro
         // de "content", no en la raíz de la respuesta.
@@ -125,18 +114,16 @@ function Catalogo({ usuario, alAgregar }) {
         setTotalProductos(respuesta.totalElements ?? 0);
       })
       .catch((e) => {
-        if (cancelado) return;
+        if (control.signal.aborted) return;
         setError(e.message);
         setProductos([]);
         setTotalProductos(null);
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
+    return () => control.abort();
   }, [filtros, categoriaId, orden, pagina]);
 
   /** Al cambiar cualquier filtro volvemos a la primera página. */

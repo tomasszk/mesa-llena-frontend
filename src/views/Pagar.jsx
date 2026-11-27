@@ -166,8 +166,9 @@ function Pagar({ carrito, setCarrito, cargando }) {
       setCarrito({ ...carrito, items: [], total: 0 });
 
       // Al comprobante. El state le avisa que venimos de pagar, para que
-      // muestre el cartel de "pago aprobado".
-      navegar(`/mis-compras/${orden.id}`, { state: { recienComprada: true } });
+      // muestre el cartel de "pago aprobado", y le pasa la orden que devolvió
+      // el checkout, así no la tiene que pedir otra vez.
+      navegar(`/mis-compras/${orden.id}`, { state: { recienComprada: true, orden } });
     } catch (e) {
       setError(e.message);
 

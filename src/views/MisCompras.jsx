@@ -25,27 +25,25 @@ function MisCompras() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let cancelado = false;
+    const control = new AbortController();
 
     setCargando(true);
     setError('');
 
-    obtenerMisOrdenes({ page: pagina, size: POR_PAGINA })
+    obtenerMisOrdenes({ page: pagina, size: POR_PAGINA }, control.signal)
       .then((respuesta) => {
-        if (cancelado) return;
+        if (control.signal.aborted) return;
         setOrdenes(respuesta.content ?? []);
         setTotalPaginas(respuesta.totalPages ?? 0);
       })
       .catch((e) => {
-        if (!cancelado) setError(e.message);
+        if (!control.signal.aborted) setError(e.message);
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
+    return () => control.abort();
   }, [pagina]);
 
   if (cargando) {
@@ -89,7 +87,9 @@ function MisCompras() {
 
               return (
                 <li key={orden.id}>
-                  <Link to={`/mis-compras/${orden.id}`} className="orden panel">
+                  {/* La orden viaja en el state: el detalle ya tiene todo lo que
+                      necesita y no la vuelve a pedir al backend. */}
+                  <Link to={`/mis-compras/${orden.id}`} state={{ orden }} className="orden panel">
                     <div className="orden-datos">
                       <div className="orden-encabezado">
                         <h3 className="sin-margen">Compra #{orden.id}</h3>

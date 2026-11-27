@@ -13,6 +13,10 @@
    Eso lo sabemos por el state que nos manda la vista de Pago al navegar hasta
    acá: si alguien entra a esta dirección más tarde, no hay state y el cartel
    no se muestra.
+
+   En ese mismo state viene la orden: el checkout ya la devolvió, y "Mis
+   compras" también la tiene. Si llega, la mostramos sin pedirla de nuevo; si
+   no (alguien escribió la dirección a mano), la pedimos al backend.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
@@ -30,31 +34,41 @@ function DetalleCompra() {
 
   const recienComprada = ubicacion.state?.recienComprada === true;
 
-  const [orden, setOrden] = useState(null);
-  const [cargando, setCargando] = useState(true);
+  // La orden que nos pasaron al navegar, si es la de esta dirección.
+  const ordenDelState = ubicacion.state?.orden;
+  const ordenRecibida = String(ordenDelState?.id) === String(id) ? ordenDelState : null;
+
+  const [orden, setOrden] = useState(ordenRecibida);
+  const [cargando, setCargando] = useState(!ordenRecibida);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let cancelado = false;
+    // Ya la tenemos: no hace falta ir al backend.
+    if (ordenRecibida) {
+      setOrden(ordenRecibida);
+      setCargando(false);
+      setError('');
+      return;
+    }
+
+    const control = new AbortController();
 
     setCargando(true);
     setError('');
 
-    obtenerOrden(id)
+    obtenerOrden(id, control.signal)
       .then((datos) => {
-        if (!cancelado) setOrden(datos);
+        if (!control.signal.aborted) setOrden(datos);
       })
       .catch((e) => {
-        if (!cancelado) setError(e.message);
+        if (!control.signal.aborted) setError(e.message);
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
-  }, [id]);
+    return () => control.abort();
+  }, [id, ordenRecibida]);
 
   if (cargando) {
     return (

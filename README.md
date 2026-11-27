@@ -96,6 +96,7 @@ src/
 | `/mis-compras` | comprador | Historial de compras |
 | `/mis-compras/:id` | comprador | Paso 3: comprobante con el detalle y el pago |
 | `/admin/productos` | tienda | Listado, stock, descuentos y baja |
+| `/admin/productos/baja` | tienda | Productos dados de baja y botón para reactivarlos |
 | `/admin/productos/nuevo` | tienda | Publicar un producto con sus fotos |
 | `/admin/productos/:id/editar` | tienda | Modificar la publicación |
 | `/admin/categorias` | tienda | Ver y crear categorías |
@@ -115,8 +116,8 @@ responder 403 porque su token dice `USER`.
 **React 18 + Vite + react-router-dom, y nada más.** Es exactamente el stack que
 dio la cátedra. Sin axios: `fetch` pelado, como se vio en clase.
 
-**Estado local, no Redux.** El estado que comparten varias vistas (la sesión y el
-carrito) vive en `App.jsx` y baja por props. Es el flujo unidireccional de React:
+**Estado local, no Redux.** El estado que comparten varias vistas (la sesión, el
+carrito y las categorías) vive en `App.jsx` y baja por props. Es el flujo unidireccional de React:
 el padre manda los datos y el hijo comunica los eventos. Los `fetch` están
 concentrados en `api/`, lo que mantiene separada la comunicación con el backend
 de la lógica de las vistas y facilita futuros cambios en el manejo del estado.
@@ -131,6 +132,28 @@ para cambiar la pantalla. Todo pasa por estado de React.
 **El token en localStorage.** Se guarda al registrarse o loguearse y viaja en el
 header `Authorization: Bearer ...` de cada request. Sobrevive a un F5, que es
 justamente lo que no haría un estado de React.
+
+**Cada dato se pide una sola vez.** Revisamos todas las requests para no pedir dos
+veces lo mismo:
+
+- Las categorías las usan el catálogo, el pie y el panel de la tienda. Las pide
+  `App` una sola vez y las reparte por props. Antes, al abrir el home salían dos
+  requests iguales a `/categories`.
+- Cuando una acción del backend ya devuelve el dato actualizado, lo usamos en vez de
+  volver a pedirlo. Por ejemplo, agregar al carrito devuelve el carrito, el checkout
+  devuelve la orden y reactivar un producto lo saca de la lista sin pedirla de nuevo.
+- El comprobante recibe la orden en el `state` de la navegación, tanto al terminar de
+  pagar como al entrar desde "Mis compras", así que no la vuelve a pedir. Solo va al
+  backend si alguien escribe la dirección a mano.
+- En el detalle de un juego, los relacionados se piden por categoría. Si el usuario
+  pasa a otro juego de la misma categoría, la lista ya está y no se vuelve a pedir.
+- Cada `useEffect` que pide datos crea un `AbortController` y lo cancela en su
+  limpieza. Si el usuario cambia el filtro o se va de la pantalla antes de que llegue
+  la respuesta, la request vieja se corta: no se sigue descargando ni pisa a la nueva.
+
+En modo desarrollo React monta cada componente dos veces a propósito (`StrictMode`),
+así que en la pestaña Red del navegador cada pedido aparece primero cancelado y
+después completo. Es solo en desarrollo: en el build de producción sale uno solo.
 
 **La plata la calcula el backend.** El frontend nunca suma precios: muestra el
 `total` y los `subtotal` que vienen en la respuesta. Si cada lado hiciera su

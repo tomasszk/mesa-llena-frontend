@@ -2,8 +2,10 @@
    Catálogo y gestión de productos  ->  /products
    --------------------------------------------------------------------------
    Los GET son públicos: se puede mirar el catálogo sin estar registrado.
-   El alta, la modificación, el stock, el descuento y la baja son solo del
-   ADMIN, y por eso esas funciones mandan el token (conToken = true).
+   El alta, la modificación, el stock, el descuento, la baja y la reactivación
+   son solo del ADMIN, y por eso esas funciones mandan el token
+   (conToken = true). El parámetro "senal" sirve para cancelar la request
+   (está explicado en cliente.js).
    ========================================================================== */
 
 import { eliminar, get, patch, postFormulario, putFormulario } from './cliente';
@@ -26,7 +28,7 @@ export function obtenerProductos({
   onlyAvailable,
   search,
   sort,
-} = {}) {
+} = {}, senal) {
   const parametros = new URLSearchParams();
   parametros.set('page', page);
   parametros.set('size', size);
@@ -40,12 +42,12 @@ export function obtenerProductos({
   // orden en que se cargaron.
   if (sort) parametros.set('sort', sort);
 
-  return get(`/products?${parametros.toString()}`);
+  return get(`/products?${parametros.toString()}`, false, senal);
 }
 
 /** Detalle de un producto: imágenes, descripción, precio y disponibilidad. */
-export function obtenerProducto(id) {
-  return get(`/products/${id}`);
+export function obtenerProducto(id, senal) {
+  return get(`/products/${id}`, false, senal);
 }
 
 /**
@@ -141,4 +143,20 @@ export function actualizarDescuento(id, discount) {
  */
 export function eliminarProducto(id) {
   return eliminar(`/products/${id}`, true);
+}
+
+/**
+ * Los productos dados de baja (solo ADMIN). Devuelve una lista, no un Page:
+ * son los pocos que la tienda sacó del catálogo.
+ */
+export function obtenerProductosDeBaja(senal) {
+  return get('/products/inactive', true, senal);
+}
+
+/**
+ * Reactivar un producto dado de baja (solo ADMIN): vuelve al catálogo con las
+ * mismas fotos, precio y stock que tenía. No lleva body.
+ */
+export function reactivarProducto(id) {
+  return patch(`/products/${id}/activate`, undefined, true);
 }

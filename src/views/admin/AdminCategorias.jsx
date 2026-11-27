@@ -7,40 +7,23 @@
    El backend no tiene endpoint para modificar ni borrar una categoría, y tiene
    sentido: si se borrara una categoría que ya tiene productos, esos productos
    quedarían huérfanos. Así que desde acá se listan y se crean nuevas.
+
+   La lista llega por props desde App, que la pide una sola vez para toda la
+   aplicación. Al crear una, se la avisamos a App (alCrear) y aparece en el
+   catálogo y en el pie sin volver a pedir todas.
    ========================================================================== */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Aviso from '../../components/Aviso';
 import Cargando from '../../components/Cargando';
 import Vacio from '../../components/Vacio';
-import { crearCategoria, obtenerCategorias } from '../../api/categorias';
+import { crearCategoria } from '../../api/categorias';
 
-function AdminCategorias({ avisar }) {
-  const [categorias, setCategorias] = useState([]);
+function AdminCategorias({ categorias, cargando, errorDeCarga, alCrear, avisar }) {
   const [descripcion, setDescripcion] = useState('');
 
-  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
-
-  useEffect(() => {
-    let cancelado = false;
-
-    obtenerCategorias()
-      .then((pagina) => {
-        if (!cancelado) setCategorias(pagina.content ?? []);
-      })
-      .catch((e) => {
-        if (!cancelado) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, []);
 
   async function crear(evento) {
     evento.preventDefault();
@@ -68,7 +51,7 @@ function AdminCategorias({ avisar }) {
 
     try {
       const nueva = await crearCategoria(texto);
-      setCategorias([...categorias, nueva]);
+      alCrear(nueva);
       setDescripcion('');
       avisar('exito', `Creaste la categoría ${nueva.description}.`);
     } catch (e) {
@@ -86,6 +69,8 @@ function AdminCategorias({ avisar }) {
           <p>Con estas categorías se clasifican los juegos del catálogo.</p>
         </div>
       </div>
+
+      <Aviso tipo="error">{errorDeCarga}</Aviso>
 
       <Aviso tipo="error" alCerrar={() => setError('')}>
         {error}

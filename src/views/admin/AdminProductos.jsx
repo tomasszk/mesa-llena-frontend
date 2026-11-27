@@ -6,7 +6,7 @@
    - modificación de la publicación,
    - manejo del stock,
    - gestión de descuentos sobre productos individuales,
-   - baja del producto.
+   - baja del producto (los dados de baja se reactivan en AdminProductosBaja).
 
    El stock y el descuento se editan desde la misma tabla porque son las dos
    cosas que la tienda cambia más seguido, y el backend tiene un endpoint
@@ -51,28 +51,26 @@ function AdminProductos({ avisar }) {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    let cancelado = false;
+    const control = new AbortController();
 
     setCargando(true);
     setError('');
 
-    obtenerProductos({ page: pagina, size: POR_PAGINA })
+    obtenerProductos({ page: pagina, size: POR_PAGINA }, control.signal)
       .then((respuesta) => {
-        if (cancelado) return;
+        if (control.signal.aborted) return;
         setProductos(respuesta.content ?? []);
         setTotalPaginas(respuesta.totalPages ?? 0);
         setTotalProductos(respuesta.totalElements ?? 0);
       })
       .catch((e) => {
-        if (!cancelado) setError(e.message);
+        if (!control.signal.aborted) setError(e.message);
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
+    return () => control.abort();
   }, [pagina, version]);
 
   /** Reemplaza un producto en la lista sin volver a pedir todo el listado. */
@@ -134,7 +132,7 @@ function AdminProductos({ avisar }) {
     const confirmado = window.confirm(
       `¿Dar de baja "${producto.name}"?\n\n` +
         'Va a dejar de aparecer en el catálogo y se va a quitar de los carritos. ' +
-        'Las compras ya hechas no se tocan.',
+        'Las compras ya hechas no se tocan, y lo podés reactivar desde "Dados de baja".',
     );
     if (!confirmado) return;
 
@@ -143,10 +141,11 @@ function AdminProductos({ avisar }) {
 
     try {
       await eliminarProducto(producto.id);
-      avisar('exito', `Diste de baja ${producto.name}.`);
+      avisar('exito', `Diste de baja ${producto.name}. Lo podés reactivar desde "Dados de baja".`);
 
-      // Si era el último producto de la página, retrocedemos una página para
-      // no quedar mirando una tabla vacía.
+      // Volvemos a pedir la página: al salir uno, el primero de la página
+      // siguiente tiene que subir a esta. Si era el último de la página,
+      // retrocedemos una para no quedar mirando una tabla vacía.
       if (productos.length === 1 && pagina > 0) {
         setPagina(pagina - 1);
       } else {
@@ -170,9 +169,14 @@ function AdminProductos({ avisar }) {
           </p>
         </div>
 
-        <Link to="/admin/productos/nuevo" className="boton">
-          + Publicar producto
-        </Link>
+        <div className="encabezado-acciones">
+          <Link to="/admin/productos/baja" className="boton boton-borde">
+            Dados de baja
+          </Link>
+          <Link to="/admin/productos/nuevo" className="boton">
+            + Publicar producto
+          </Link>
+        </div>
       </div>
 
       <Aviso tipo="error" alCerrar={() => setError('')}>

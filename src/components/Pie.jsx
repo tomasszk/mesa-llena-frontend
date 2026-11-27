@@ -6,21 +6,15 @@
    "Tu cuenta" cambian según quién esté logueado, igual que el navbar.
    ========================================================================== */
 
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
-import { obtenerCategorias } from '../api/categorias';
 
-function Pie({ usuario }) {
-  const [categorias, setCategorias] = useState([]);
-
-  // Se piden una sola vez. Si fallan, el pie se muestra igual sin esa columna.
-  useEffect(() => {
-    obtenerCategorias()
-      .then((pagina) => setCategorias(pagina.content ?? []))
-      .catch(() => setCategorias([]));
-  }, []);
-
+/**
+ * Las categorías llegan por props desde App, que las pide una sola vez para
+ * toda la aplicación. Si fallaron, la lista viene vacía y el pie se muestra
+ * igual, sin esa columna.
+ */
+function Pie({ usuario, categorias }) {
   const esAdmin = usuario?.role === 'ADMIN';
   const esComprador = usuario?.role === 'USER';
 

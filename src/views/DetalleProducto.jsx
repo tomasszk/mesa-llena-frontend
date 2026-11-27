@@ -45,8 +45,8 @@ function DetalleProducto({ usuario, alAgregar }) {
   const [cantidad, setCantidad] = useState(1);
   const [agregando, setAgregando] = useState(false);
 
-  // Otros juegos de la misma categoría, para que el usuario siga mirando.
-  const [relacionados, setRelacionados] = useState([]);
+  // Juegos de la misma categoría, para que el usuario siga mirando.
+  const [deLaCategoria, setDeLaCategoria] = useState([]);
 
   // Los colores sacados de la caja del juego.
   const [tema, setTema] = useState(null);
@@ -58,7 +58,9 @@ function DetalleProducto({ usuario, alAgregar }) {
      sin esto seguiría mostrando el producto anterior.
      ------------------------------------------------------------------ */
   useEffect(() => {
-    let cancelado = false;
+    // Si el usuario pasa a otro producto antes de que llegue este, la
+    // limpieza cancela la request vieja (ver cliente.js).
+    const control = new AbortController();
 
     setCargando(true);
     setError('');
@@ -66,23 +68,21 @@ function DetalleProducto({ usuario, alAgregar }) {
     setCantidad(1);
     setTema(null);
 
-    obtenerProducto(id)
+    obtenerProducto(id, control.signal)
       .then((datos) => {
-        if (!cancelado) setProducto(datos);
+        if (!control.signal.aborted) setProducto(datos);
       })
       .catch((e) => {
-        if (!cancelado) {
+        if (!control.signal.aborted) {
           setError(e.message);
           setProducto(null);
         }
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
+    return () => control.abort();
   }, [id]);
 
   /* ------------------------------------------------------------------
@@ -107,42 +107,40 @@ function DetalleProducto({ usuario, alAgregar }) {
 
   /* ------------------------------------------------------------------
      Una vez que sabemos de qué categoría es el producto, pedimos otros de la
-     misma. Este efecto depende de la categoría y del id, no del objeto
-     producto entero: si dependiera del objeto se volvería a ejecutar en cada
-     render que lo reemplace, aunque la categoría sea la misma.
+     misma. Este efecto depende SOLO de la categoría: si el usuario pasa a un
+     juego relacionado (que es de la misma categoría), la lista que ya
+     tenemos sirve igual y no la volvemos a pedir. Lo único que cambia es
+     cuál se descarta por ser el que está mirando, y eso se calcula abajo.
      ------------------------------------------------------------------ */
   const categoriaId = producto?.categoryId;
 
   useEffect(() => {
     if (!categoriaId) {
-      setRelacionados([]);
+      setDeLaCategoria([]);
       return;
     }
 
-    let cancelado = false;
+    const control = new AbortController();
 
     // Pedimos uno de más, porque uno de los que vuelven es el que ya estamos
     // mirando y lo vamos a descartar.
-    obtenerProductos({ categoryId: categoriaId, size: RELACIONADOS + 1 })
+    obtenerProductos({ categoryId: categoriaId, size: RELACIONADOS + 1 }, control.signal)
       .then((respuesta) => {
-        if (cancelado) return;
-
-        const otros = (respuesta.content ?? [])
-          .filter((p) => String(p.id) !== String(id))
-          .slice(0, RELACIONADOS);
-
-        setRelacionados(otros);
+        if (!control.signal.aborted) setDeLaCategoria(respuesta.content ?? []);
       })
       .catch(() => {
         // Es contenido secundario: si falla, simplemente no mostramos la
         // sección. No tiene sentido avisarle nada al usuario por esto.
-        if (!cancelado) setRelacionados([]);
+        if (!control.signal.aborted) setDeLaCategoria([]);
       });
 
-    return () => {
-      cancelado = true;
-    };
-  }, [categoriaId, id]);
+    return () => control.abort();
+  }, [categoriaId]);
+
+  // Los de la misma categoría, sin el que se está mirando.
+  const relacionados = deLaCategoria
+    .filter((p) => String(p.id) !== String(id))
+    .slice(0, RELACIONADOS);
 
   async function agregar() {
     setAgregando(true);

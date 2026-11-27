@@ -6,6 +6,9 @@
    - usuario: quién está logueado y con qué rol.
    - carrito: el carrito del comprador, para que el contador del navbar y la
      vista del carrito muestren siempre lo mismo.
+   - categorias: las usan el catálogo, el pie de página y el panel de la
+     tienda. Se piden una sola vez acá; antes cada una las pedía por su
+     cuenta, y al abrir el home salían dos requests iguales (chips y pie).
 
    Las vistas no guardan estas dos cosas por su cuenta: las reciben por props
    desde acá. Ese es el flujo unidireccional de React, el componente padre
@@ -32,6 +35,7 @@ import MisCompras from './views/MisCompras';
 import DetalleCompra from './views/DetalleCompra';
 import NoEncontrado from './views/NoEncontrado';
 import AdminProductos from './views/admin/AdminProductos';
+import AdminProductosBaja from './views/admin/AdminProductosBaja';
 import FormularioProducto from './views/admin/FormularioProducto';
 import AdminCategorias from './views/admin/AdminCategorias';
 import AdminUsuarios from './views/admin/AdminUsuarios';
@@ -39,6 +43,7 @@ import AdminUsuarios from './views/admin/AdminUsuarios';
 import { EVENTO_SESION_EXPIRADA } from './api/cliente';
 import { borrarSesion, guardarSesion, leerUsuario } from './api/sesion';
 import { agregarAlCarrito, obtenerCarrito } from './api/carrito';
+import { obtenerCategorias } from './api/categorias';
 
 function App() {
   /**
@@ -58,6 +63,10 @@ function App() {
   const [cargandoCarrito, setCargandoCarrito] = useState(false);
   const [errorCarrito, setErrorCarrito] = useState('');
 
+  const [categorias, setCategorias] = useState([]);
+  const [cargandoCategorias, setCargandoCategorias] = useState(true);
+  const [errorCategorias, setErrorCategorias] = useState('');
+
   // Cartelito flotante para confirmarle al usuario lo que acaba de pasar.
   const [aviso, setAviso] = useState(null);
 
@@ -69,22 +78,6 @@ function App() {
     // el mismo producto, React vuelva a montar el cartel y se reinicie la
     // animación en vez de dejarlo quieto.
     setAviso({ tipo, texto, clave: Date.now() });
-  }, []);
-
-  /** Vuelve a pedir el carrito al backend y refresca el estado. */
-  const refrescarCarrito = useCallback(async () => {
-    setCargandoCarrito(true);
-    setErrorCarrito('');
-
-    try {
-      setCarrito(await obtenerCarrito());
-    } catch (error) {
-      // El contador del navbar simplemente no se actualiza, pero la vista del
-      // carrito sí tiene que poder contar qué pasó.
-      setErrorCarrito(error.message);
-    } finally {
-      setCargandoCarrito(false);
-    }
   }, []);
 
   /* ------------------------------------------------------------------
@@ -110,8 +103,51 @@ function App() {
       setCarrito(null);
       return;
     }
-    refrescarCarrito();
-  }, [usuario, refrescarCarrito]);
+
+    // Si el usuario cambia antes de que llegue la respuesta (por ejemplo,
+    // cierra la sesión), cancelamos la request: ese carrito ya no es de nadie.
+    const control = new AbortController();
+
+    setCargandoCarrito(true);
+    setErrorCarrito('');
+
+    obtenerCarrito(control.signal)
+      .then((datos) => {
+        if (!control.signal.aborted) setCarrito(datos);
+      })
+      .catch((error) => {
+        // El contador del navbar simplemente no se actualiza, pero la vista
+        // del carrito sí tiene que poder contar qué pasó.
+        if (!control.signal.aborted) setErrorCarrito(error.message);
+      })
+      .finally(() => {
+        if (!control.signal.aborted) setCargandoCarrito(false);
+      });
+
+    return () => control.abort();
+  }, [usuario]);
+
+  /* ------------------------------------------------------------------
+     Las categorías se piden UNA vez, al abrir la aplicación, y se reparten
+     por props. Son públicas, así que no dependen de quién esté logueado.
+     ------------------------------------------------------------------ */
+  useEffect(() => {
+    const control = new AbortController();
+
+    obtenerCategorias(control.signal)
+      .then((pagina) => {
+        if (!control.signal.aborted) setCategorias(pagina.content ?? []);
+      })
+      .catch((error) => {
+        // El catálogo funciona igual sin categorías: solo no se ven los chips.
+        if (!control.signal.aborted) setErrorCategorias(error.message);
+      })
+      .finally(() => {
+        if (!control.signal.aborted) setCargandoCategorias(false);
+      });
+
+    return () => control.abort();
+  }, []);
 
   /* ------------------------------------------------------------------
      El token vence a las 24 horas. Cuando el cliente HTTP recibe un 401
@@ -134,6 +170,14 @@ function App() {
   function alIniciarSesion(respuesta) {
     guardarSesion(respuesta);
     setUsuario(leerUsuario());
+  }
+
+  /**
+   * La tienda creó una categoría: la sumamos a la lista que ya teníamos, así
+   * el catálogo, el pie y el formulario la ven sin volver a pedir todas.
+   */
+  function alCrearCategoria(nueva) {
+    setCategorias((actuales) => [...actuales, nueva]);
   }
 
   /** Cerrar sesión: se borra el token y el carrito deja de mostrarse. */
@@ -191,7 +235,9 @@ function App() {
           {/* ---------------- Público ---------------- */}
           <Route
             path="/"
-            element={<Catalogo usuario={usuario} alAgregar={agregarProducto} />}
+            element={
+              <Catalogo usuario={usuario} categorias={categorias} alAgregar={agregarProducto} />
+            }
           />
           <Route
             path="/productos/:id"
@@ -250,10 +296,22 @@ function App() {
             }
           />
           <Route
+            path="/admin/productos/baja"
+            element={
+              <RutaProtegida usuario={usuario} rol="ADMIN">
+                <AdminProductosBaja avisar={avisar} />
+              </RutaProtegida>
+            }
+          />
+          <Route
             path="/admin/productos/nuevo"
             element={
               <RutaProtegida usuario={usuario} rol="ADMIN">
-                <FormularioProducto avisar={avisar} />
+                <FormularioProducto
+                  categorias={categorias}
+                  cargandoCategorias={cargandoCategorias}
+                  avisar={avisar}
+                />
               </RutaProtegida>
             }
           />
@@ -261,7 +319,11 @@ function App() {
             path="/admin/productos/:id/editar"
             element={
               <RutaProtegida usuario={usuario} rol="ADMIN">
-                <FormularioProducto avisar={avisar} />
+                <FormularioProducto
+                  categorias={categorias}
+                  cargandoCategorias={cargandoCategorias}
+                  avisar={avisar}
+                />
               </RutaProtegida>
             }
           />
@@ -269,7 +331,13 @@ function App() {
             path="/admin/categorias"
             element={
               <RutaProtegida usuario={usuario} rol="ADMIN">
-                <AdminCategorias avisar={avisar} />
+                <AdminCategorias
+                  categorias={categorias}
+                  cargando={cargandoCategorias}
+                  errorDeCarga={errorCategorias}
+                  alCrear={alCrearCategoria}
+                  avisar={avisar}
+                />
               </RutaProtegida>
             }
           />
@@ -287,7 +355,7 @@ function App() {
         </Routes>
       </main>
 
-      <Pie usuario={usuario} />
+      <Pie usuario={usuario} categorias={categorias} />
 
       {/* El cartelito flotante de confirmación / error */}
       {aviso && (

@@ -13,8 +13,8 @@ import { get, post } from './cliente';
  * todo en una sola página. Como son pocas, eso es justo lo que queremos para
  * llenar el <select> de filtros.
  */
-export function obtenerCategorias() {
-  return get('/categories');
+export function obtenerCategorias(senal) {
+  return get('/categories', false, senal);
 }
 
 /** Alta de una categoría (solo ADMIN). */

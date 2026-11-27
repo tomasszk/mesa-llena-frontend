@@ -32,28 +32,26 @@ function AdminUsuarios({ usuario, avisar }) {
   const [cambiandoId, setCambiandoId] = useState(null);
 
   useEffect(() => {
-    let cancelado = false;
+    const control = new AbortController();
 
     setCargando(true);
     setError('');
 
-    obtenerUsuarios({ page: pagina, size: POR_PAGINA })
+    obtenerUsuarios({ page: pagina, size: POR_PAGINA }, control.signal)
       .then((respuesta) => {
-        if (cancelado) return;
+        if (control.signal.aborted) return;
         setUsuarios(respuesta.content ?? []);
         setTotalPaginas(respuesta.totalPages ?? 0);
         setTotal(respuesta.totalElements ?? 0);
       })
       .catch((e) => {
-        if (!cancelado) setError(e.message);
+        if (!control.signal.aborted) setError(e.message);
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
+    return () => control.abort();
   }, [pagina]);
 
   /** Cambia el rol de una cuenta entre comprador y tienda. */

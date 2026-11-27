@@ -17,7 +17,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Aviso from '../../components/Aviso';
 import Cargando from '../../components/Cargando';
 import { actualizarProducto, crearProducto, obtenerProducto } from '../../api/productos';
-import { obtenerCategorias } from '../../api/categorias';
 import { imagenBase64, precio } from '../../formato';
 
 const CAMPOS_VACIOS = {
@@ -40,13 +39,16 @@ const CAMPOS_VACIOS = {
 const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const TAMANIO_MAXIMO = 5 * 1024 * 1024; // 5 MB por foto
 
-function FormularioProducto({ avisar }) {
+/**
+ * Las categorías del <select> llegan por props: las pide App una sola vez
+ * para toda la aplicación.
+ */
+function FormularioProducto({ categorias, cargandoCategorias, avisar }) {
   const { id } = useParams();
   const esEdicion = Boolean(id);
   const navegar = useNavigate();
 
   const [datos, setDatos] = useState(CAMPOS_VACIOS);
-  const [categorias, setCategorias] = useState([]);
 
   // Las fotos nuevas que eligió el usuario (objetos File del navegador).
   const [archivos, setArchivos] = useState([]);
@@ -61,26 +63,17 @@ function FormularioProducto({ avisar }) {
   const [enviando, setEnviando] = useState(false);
 
   /* ------------------------------------------------------------------
-     Las categorías se necesitan siempre: sin categoría no se puede publicar.
-     ------------------------------------------------------------------ */
-  useEffect(() => {
-    obtenerCategorias()
-      .then((pagina) => setCategorias(pagina.content ?? []))
-      .catch((e) => setError(e.message));
-  }, []);
-
-  /* ------------------------------------------------------------------
      En modo edición traemos el producto y llenamos el formulario con lo que
      ya tenía cargado.
      ------------------------------------------------------------------ */
   useEffect(() => {
     if (!esEdicion) return;
 
-    let cancelado = false;
+    const control = new AbortController();
 
-    obtenerProducto(id)
+    obtenerProducto(id, control.signal)
       .then((producto) => {
-        if (cancelado) return;
+        if (control.signal.aborted) return;
 
         setDatos({
           name: producto.name ?? '',
@@ -99,15 +92,13 @@ function FormularioProducto({ avisar }) {
         setImagenesActuales(producto.images ?? []);
       })
       .catch((e) => {
-        if (!cancelado) setError(e.message);
+        if (!control.signal.aborted) setError(e.message);
       })
       .finally(() => {
-        if (!cancelado) setCargando(false);
+        if (!control.signal.aborted) setCargando(false);
       });
 
-    return () => {
-      cancelado = true;
-    };
+    return () => control.abort();
   }, [id, esEdicion]);
 
   /* ------------------------------------------------------------------
@@ -303,7 +294,8 @@ function FormularioProducto({ avisar }) {
         {error}
       </Aviso>
 
-      {categorias.length === 0 && (
+      {/* Mientras llegan las categorías no decimos que no hay ninguna. */}
+      {!cargandoCategorias && categorias.length === 0 && (
         <Aviso tipo="info">
           Todavía no hay categorías cargadas, y un producto necesita una.{' '}
           <Link to="/admin/categorias">Creá la primera categoría</Link> y volvé.

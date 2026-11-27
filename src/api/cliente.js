@@ -60,7 +60,10 @@ async function mensajeDeError(respuesta) {
  * @param {string} ruta      Por ejemplo "/products" o "/carts/items".
  * @param {object} opciones  method, body y si hace falta mandar el token.
  */
-async function pedir(ruta, { metodo = 'GET', cuerpo, conToken = false, esFormulario = false } = {}) {
+async function pedir(
+  ruta,
+  { metodo = 'GET', cuerpo, conToken = false, esFormulario = false, senal } = {},
+) {
   // --- Armado de los headers -------------------------------------------
   const headers = {};
 
@@ -79,7 +82,9 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, conToken = false, esFormula
   }
 
   // --- Armado de las opciones del fetch --------------------------------
-  const opciones = { method: metodo, headers };
+  // signal: la "señal" de un AbortController. Si la vista la cancela, el
+  // navegador corta la request en el momento (ver get, más abajo).
+  const opciones = { method: metodo, headers, signal: senal };
 
   if (cuerpo) {
     opciones.body = esFormulario ? cuerpo : JSON.stringify(cuerpo);
@@ -89,7 +94,11 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, conToken = false, esFormula
   let respuesta;
   try {
     respuesta = await fetch(`${URL_API}${ruta}`, opciones);
-  } catch {
+  } catch (error) {
+    // La cancelamos nosotros: no es un problema de red y no hay nada que
+    // mostrar. La vista que la canceló ya no espera esta respuesta.
+    if (error.name === 'AbortError') throw error;
+
     // Si el fetch explota antes de recibir respuesta es porque no hubo red:
     // el backend está apagado, o es otro puerto, o el CORS no deja pasar.
     throw new Error(
@@ -126,8 +135,18 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, conToken = false, esFormula
    Atajos por método HTTP. Las vistas usan estos, no "pedir" directamente.
    -------------------------------------------------------------------------- */
 
-export function get(ruta, conToken = false) {
-  return pedir(ruta, { conToken });
+/**
+ * GET. Es el único que recibe "senal", porque es el que piden los useEffect
+ * al abrir una pantalla.
+ *
+ * Cada efecto crea un AbortController y en su limpieza llama a abort(). Así,
+ * si el usuario cambia el filtro o se va de la pantalla antes de que llegue la
+ * respuesta, la request vieja se corta en vez de seguir descargándose: no
+ * gastamos datos en algo que ya nadie va a mostrar, ni la respuesta vieja pisa
+ * a la nueva.
+ */
+export function get(ruta, conToken = false, senal) {
+  return pedir(ruta, { conToken, senal });
 }
 
 export function post(ruta, cuerpo, conToken = false) {
