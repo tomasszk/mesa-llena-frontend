@@ -10,16 +10,27 @@
    El ADMIN no ve el carrito a propósito: en el backend /carts y /orders piden
    el rol USER, porque la tienda vende, no compra. Si le mostráramos el carrito,
    el botón le daría un 403.
+
+   El usuario y el carrito los lee del store de Redux con useSelector: ya no
+   le llegan por props desde App.
    ========================================================================== */
 
-import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Logo from './Logo';
 import Icono from './Icono';
 import { unidadesEnCarrito } from '../formato';
+import { cerrarSesion } from '../store/authSlice';
+import { avisar } from '../store/avisosSlice';
 
-function Navbar({ usuario, carrito, alCerrarSesion }) {
-  // Estado local del menú desplegable en pantallas chicas.
+function Navbar() {
+  const usuario = useSelector((state) => state.auth.usuario);
+  const carrito = useSelector((state) => state.carrito.datos);
+  const dispatch = useDispatch();
+
+  // Estado local del menú desplegable en pantallas chicas. Es solo de este
+  // componente, así que no tiene sentido llevarlo a Redux.
   const [menuAbierto, setMenuAbierto] = useState(false);
   const navegar = useNavigate();
 
@@ -31,15 +42,31 @@ function Navbar({ usuario, carrito, alCerrarSesion }) {
     setMenuAbierto(false);
   }
 
+  /*
+   * Cerrar sesión, en dos pasos: primero vamos al catálogo y recién cuando
+   * la página ya cambió se borra la sesión.
+   *
+   * Si la borráramos en el mismo momento y el usuario estuviera en una vista
+   * protegida (Mis compras, por ejemplo), esa vista llegaría a dibujarse un
+   * instante sin sesión y RutaProtegida lo mandaría al login en vez de al
+   * catálogo. Por eso "saliendo" queda marcado y el efecto de abajo cierra la
+   * sesión cuando la ubicación ya es "/".
+   */
+  const [saliendo, setSaliendo] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!saliendo || pathname !== '/') return;
+
+    dispatch(cerrarSesion());
+    dispatch(avisar('info', 'Cerraste la sesión.'));
+    setSaliendo(false);
+  }, [saliendo, pathname, dispatch]);
+
   function salir() {
     cerrarMenu();
-
-    // Primero navegamos y después cerramos la sesión. Si lo hiciéramos al
-    // revés y el usuario estuviera parado en una vista protegida, por un
-    // instante quedaría sin sesión en una ruta que no puede ver, y
-    // RutaProtegida lo mandaría al login guardando esa ruta como "volver a".
+    setSaliendo(true);
     navegar('/');
-    alCerrarSesion();
   }
 
   return (

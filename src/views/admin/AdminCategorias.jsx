@@ -7,40 +7,39 @@
    El backend no tiene endpoint para modificar ni borrar una categoría, y tiene
    sentido: si se borrara una categoría que ya tiene productos, esos productos
    quedarían huérfanos. Así que desde acá se listan y se crean nuevas.
+
+   Las categorías vienen del categoriasSlice. Cuando se crea una, el slice la
+   agrega a la lista y aparece enseguida en todos lados: los chips del
+   catálogo, el pie y el formulario de productos.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import Aviso from '../../components/Aviso';
 import Cargando from '../../components/Cargando';
 import Vacio from '../../components/Vacio';
-import { crearCategoria, obtenerCategorias } from '../../api/categorias';
+import { cargarCategorias, crearCategoria } from '../../store/categoriasSlice';
+import { avisar } from '../../store/avisosSlice';
 
-function AdminCategorias({ avisar }) {
-  const [categorias, setCategorias] = useState([]);
+function AdminCategorias() {
+  const {
+    lista: categorias,
+    cargadas,
+    error: errorCarga,
+    creando: enviando,
+  } = useSelector((state) => state.categorias);
+  const dispatch = useDispatch();
+
+  // Lo que se escribe y el error de validación son de este formulario.
   const [descripcion, setDescripcion] = useState('');
+  const [errorFormulario, setError] = useState('');
 
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const cargando = !cargadas && !errorCarga;
+  const error = errorFormulario || errorCarga;
 
   useEffect(() => {
-    let cancelado = false;
-
-    obtenerCategorias()
-      .then((pagina) => {
-        if (!cancelado) setCategorias(pagina.content ?? []);
-      })
-      .catch((e) => {
-        if (!cancelado) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, []);
+    dispatch(cargarCategorias());
+  }, [dispatch]);
 
   async function crear(evento) {
     evento.preventDefault();
@@ -63,18 +62,14 @@ function AdminCategorias({ avisar }) {
       return;
     }
 
-    setEnviando(true);
     setError('');
 
     try {
-      const nueva = await crearCategoria(texto);
-      setCategorias([...categorias, nueva]);
+      const nueva = await dispatch(crearCategoria(texto)).unwrap();
       setDescripcion('');
-      avisar('exito', `Creaste la categoría ${nueva.description}.`);
+      dispatch(avisar('exito', `Creaste la categoría ${nueva.description}.`));
     } catch (e) {
       setError(e.message);
-    } finally {
-      setEnviando(false);
     }
   }
 

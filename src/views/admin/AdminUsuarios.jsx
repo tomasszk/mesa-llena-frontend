@@ -14,47 +14,36 @@
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import Aviso from '../../components/Aviso';
 import Cargando from '../../components/Cargando';
 import Paginador from '../../components/Paginador';
-import { cambiarRol, obtenerUsuarios } from '../../api/usuarios';
+import { cambiarRol, cargarUsuarios } from '../../store/usuariosSlice';
+import { avisar } from '../../store/avisosSlice';
 
 const POR_PAGINA = 20;
 
-function AdminUsuarios({ usuario, avisar }) {
-  const [usuarios, setUsuarios] = useState([]);
-  const [pagina, setPagina] = useState(0);
-  const [totalPaginas, setTotalPaginas] = useState(0);
-  const [total, setTotal] = useState(0);
+function AdminUsuarios() {
+  // La cuenta logueada (para no dejar que se cambie el rol a sí misma).
+  const usuario = useSelector((state) => state.auth.usuario);
+  const {
+    lista: usuarios,
+    totalPaginas,
+    total,
+    cargando,
+    error: errorCarga,
+    cambiandoId,
+  } = useSelector((state) => state.usuarios);
+  const dispatch = useDispatch();
 
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
-  const [cambiandoId, setCambiandoId] = useState(null);
+  const [pagina, setPagina] = useState(0);
+  const [errorCambio, setError] = useState('');
+  const error = errorCambio || errorCarga;
 
   useEffect(() => {
-    let cancelado = false;
-
-    setCargando(true);
-    setError('');
-
-    obtenerUsuarios({ page: pagina, size: POR_PAGINA })
-      .then((respuesta) => {
-        if (cancelado) return;
-        setUsuarios(respuesta.content ?? []);
-        setTotalPaginas(respuesta.totalPages ?? 0);
-        setTotal(respuesta.totalElements ?? 0);
-      })
-      .catch((e) => {
-        if (!cancelado) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [pagina]);
+    const pedido = dispatch(cargarUsuarios({ page: pagina, size: POR_PAGINA }));
+    return () => pedido.abort();
+  }, [dispatch, pagina]);
 
   /** Cambia el rol de una cuenta entre comprador y tienda. */
   async function cambiar(cuenta) {
@@ -69,20 +58,19 @@ function AdminUsuarios({ usuario, avisar }) {
     );
     if (!confirmado) return;
 
-    setCambiandoId(cuenta.id);
     setError('');
 
     try {
-      const actualizada = await cambiarRol(cuenta.id, rolNuevo);
-      setUsuarios(usuarios.map((u) => (u.id === actualizada.id ? actualizada : u)));
-      avisar(
-        'exito',
-        `${actualizada.username} ahora es ${actualizada.role === 'ADMIN' ? 'tienda' : 'comprador'}.`,
+      // El slice reemplaza la cuenta en la lista con la que devuelve el backend.
+      const actualizada = await dispatch(cambiarRol({ id: cuenta.id, role: rolNuevo })).unwrap();
+      dispatch(
+        avisar(
+          'exito',
+          `${actualizada.username} ahora es ${actualizada.role === 'ADMIN' ? 'tienda' : 'comprador'}.`,
+        ),
       );
     } catch (e) {
       setError(e.message);
-    } finally {
-      setCambiandoId(null);
     }
   }
 

@@ -1,157 +1,147 @@
 /* ==========================================================================
-   Cliente HTTP - el único lugar del frontend donde se escribe "fetch"
+   Cliente HTTP (axios) - el único lugar del frontend que habla con el backend
    --------------------------------------------------------------------------
-   Todas las vistas piden datos a través de este archivo. Lo hicimos así por
-   tres motivos:
+   En la tercera entrega pasamos de fetch a axios, como en el material de
+   Redux de la cátedra. Gracias a que todas las requests ya pasaban por este
+   archivo, el cambio se hizo acá y el resto de la carpeta api/ (y las vistas)
+   no se enteraron.
 
-   1) El token se agrega en UN solo lugar. Si mañana cambia cómo se manda la
-      autorización, se toca acá y no en cada vista.
-   2) Los errores del backend se traducen una sola vez a un mensaje en
-      castellano que las vistas pueden mostrar tal cual.
-   3) Los fetch quedan centralizados para separar la comunicación HTTP de la
-      lógica de las vistas y facilitar futuros cambios.
+   Lo que aprovechamos de axios:
+   1) Una instancia con la URL base del backend: las funciones solo escriben
+      la ruta ("/products", "/carts/items"...).
+   2) Interceptores. El de request agrega el token; el de response traduce
+      los errores del backend a un mensaje en castellano. Los dos están en UN
+      solo lugar en vez de repetirse en cada pedido.
+   3) Convierte solo el JSON (ida y vuelta) y arma el multipart de las fotos.
+
+   Los thunks de Redux (src/store/) llaman a estas funciones; los componentes
+   nunca llaman a axios directamente.
    ========================================================================== */
 
+import axios from 'axios';
 import { borrarSesion, leerToken } from './sesion';
 
 // La URL del backend sale de la variable de entorno VITE_API_URL (archivo .env).
-// Así no queda "localhost" hardcodeado: si mañana lo subimos a un servidor,
-// cambiamos el .env y nada más.
 const URL_API = import.meta.env.VITE_API_URL || 'http://localhost:4002';
 
 /**
  * Nombre del evento que avisa que el token dejó de servir.
  *
- * El JWT vence a las 24 horas. Cuando eso pasa, el backend responde 401 a
- * cualquier request. En vez de repetir ese control en cada vista, el cliente
- * avisa una sola vez con un evento de window y App lo escucha: cierra la
- * sesión y manda al login. Es un aviso entre partes de nuestro propio código,
- * no estamos tocando el DOM a mano.
+ * El JWT vence a las 24 horas. Cuando eso pasa, el backend responde 401. El
+ * cliente avisa una sola vez con un evento y App lo escucha: despacha la
+ * acción de sesión vencida y manda al login. Es un aviso entre partes de
+ * nuestro propio código, no estamos tocando el DOM a mano.
  */
 export const EVENTO_SESION_EXPIRADA = 'mesallena:sesion-expirada';
 
-/**
- * Convierte la respuesta de error del backend en un mensaje para la pantalla.
- *
- * Nuestro GlobalExceptionHandler siempre devuelve el mismo cuerpo:
- *   { timestamp, status, error, message }
- * así que leemos "message". Si la respuesta no trae JSON (por ejemplo un 500
- * crudo de Tomcat), armamos un mensaje genérico con el código de estado.
- */
-async function mensajeDeError(respuesta) {
-  try {
-    const cuerpo = await respuesta.json();
-    if (cuerpo?.message) return cuerpo.message;
-    if (cuerpo?.error) return cuerpo.error;
-  } catch {
-    // La respuesta no era JSON: seguimos al mensaje por defecto.
-  }
+/** La instancia de axios que usa toda la aplicación. */
+const api = axios.create({ baseURL: URL_API });
 
-  if (respuesta.status === 401) return 'Tenés que iniciar sesión para hacer esto.';
-  if (respuesta.status === 403) return 'Tu cuenta no tiene permiso para hacer esto.';
-  if (respuesta.status === 404) return 'No encontramos lo que estabas buscando.';
-  return `El servidor respondió con un error (${respuesta.status}).`;
-}
+/* --------------------------------------------------------------------------
+   Interceptor de REQUEST: agrega el token.
 
-/**
- * Hace la request y devuelve el JSON ya parseado.
- * Si algo sale mal, lanza un Error con un mensaje listo para mostrar.
- *
- * @param {string} ruta      Por ejemplo "/products" o "/carts/items".
- * @param {object} opciones  method, body y si hace falta mandar el token.
- */
-async function pedir(ruta, { metodo = 'GET', cuerpo, conToken = false, esFormulario = false } = {}) {
-  // --- Armado de los headers -------------------------------------------
-  const headers = {};
-
-  // Cuando mandamos JSON hay que declararlo. Cuando mandamos un FormData NO
-  // se declara: el navegador tiene que poner el Content-Type él mismo, porque
-  // necesita agregarle el "boundary" que separa cada parte del multipart.
-  if (cuerpo && !esFormulario) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  // El token viaja en el header Authorization con el prefijo "Bearer ",
-  // exactamente igual que como lo mandamos desde Insomnia.
-  if (conToken) {
+   Cada pedido indica con "conToken" si es de un endpoint protegido. Si lo es,
+   el token viaja en el header Authorization con el prefijo "Bearer ",
+   igual que como lo mandamos desde Insomnia. A los endpoints públicos no se
+   lo mandamos: no lo necesitan.
+   -------------------------------------------------------------------------- */
+api.interceptors.request.use((config) => {
+  if (config.conToken) {
     const token = leerToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
+    if (token) config.headers.Authorization = `Bearer ${token}`;
   }
+  return config;
+});
 
-  // --- Armado de las opciones del fetch --------------------------------
-  const opciones = { method: metodo, headers };
-
-  if (cuerpo) {
-    opciones.body = esFormulario ? cuerpo : JSON.stringify(cuerpo);
-  }
-
-  // --- La request -------------------------------------------------------
-  let respuesta;
-  try {
-    respuesta = await fetch(`${URL_API}${ruta}`, opciones);
-  } catch {
-    // Si el fetch explota antes de recibir respuesta es porque no hubo red:
-    // el backend está apagado, o es otro puerto, o el CORS no deja pasar.
-    throw new Error(
-      'No pudimos conectarnos con el servidor. Verificá que el backend esté corriendo en ' +
-        URL_API +
-        '.',
-    );
-  }
-
-  // --- Token vencido o inválido ----------------------------------------
-  if (respuesta.status === 401 && conToken) {
-    borrarSesion();
-    window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
-    throw new Error('Tu sesión venció. Volvé a iniciar sesión para continuar.');
-  }
-
-  if (!respuesta.ok) {
-    // Además del mensaje, el error lleva el código de estado: así una vista
-    // puede distinguir, por ejemplo, un pago rechazado (402) de un dato mal
-    // cargado (400).
-    const error = new Error(await mensajeDeError(respuesta));
-    error.status = respuesta.status;
-    throw error;
-  }
-
-  // 204 No Content (por ejemplo el DELETE de un producto) no trae cuerpo:
-  // si intentáramos parsearlo como JSON reventaría.
-  if (respuesta.status === 204) return null;
-
-  return respuesta.json();
+/** El mensaje para la pantalla cuando el backend no manda uno. */
+function mensajePorDefecto(status) {
+  if (status === 401) return 'Tenés que iniciar sesión para hacer esto.';
+  if (status === 403) return 'Tu cuenta no tiene permiso para hacer esto.';
+  if (status === 404) return 'No encontramos lo que estabas buscando.';
+  return `El servidor respondió con un error (${status}).`;
 }
 
 /* --------------------------------------------------------------------------
-   Atajos por método HTTP. Las vistas usan estos, no "pedir" directamente.
+   Interceptor de RESPONSE: traduce los errores.
+
+   Nuestro GlobalExceptionHandler siempre devuelve { timestamp, status, error,
+   message }, así que usamos "message". El Error que sale de acá lleva además
+   el status, para que se pueda distinguir, por ejemplo, un pago rechazado
+   (402) de un dato mal cargado (400).
+   -------------------------------------------------------------------------- */
+api.interceptors.response.use(
+  (respuesta) => respuesta,
+  (error) => {
+    // Sin respuesta: el backend está apagado, es otro puerto o el CORS no
+    // dejó pasar el pedido.
+    if (!error.response) {
+      return Promise.reject(
+        new Error(
+          `No pudimos conectarnos con el servidor. Verificá que el backend esté corriendo en ${URL_API}.`,
+        ),
+      );
+    }
+
+    const { status, data } = error.response;
+
+    // Token vencido o inválido en un pedido que lo mandaba: se cierra la sesión.
+    if (status === 401 && error.config?.conToken) {
+      borrarSesion();
+      window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
+      const vencida = new Error('Tu sesión venció. Volvé a iniciar sesión para continuar.');
+      vencida.status = 401;
+      return Promise.reject(vencida);
+    }
+
+    const traducido = new Error(data?.message || data?.error || mensajePorDefecto(status));
+    traducido.status = status;
+    return Promise.reject(traducido);
+  },
+);
+
+/**
+ * Hace el pedido y devuelve directamente los datos de la respuesta.
+ * Un 204 (sin contenido, como el DELETE de un producto) devuelve null.
+ */
+async function pedir(config) {
+  const respuesta = await api.request(config);
+  return respuesta.status === 204 ? null : respuesta.data;
+}
+
+/* --------------------------------------------------------------------------
+   Atajos por método HTTP. Los módulos de api/ usan estos.
    -------------------------------------------------------------------------- */
 
 export function get(ruta, conToken = false) {
-  return pedir(ruta, { conToken });
+  return pedir({ url: ruta, method: 'GET', conToken });
 }
 
 export function post(ruta, cuerpo, conToken = false) {
-  return pedir(ruta, { metodo: 'POST', cuerpo, conToken });
+  return pedir({ url: ruta, method: 'POST', data: cuerpo, conToken });
 }
 
 export function put(ruta, cuerpo, conToken = false) {
-  return pedir(ruta, { metodo: 'PUT', cuerpo, conToken });
+  return pedir({ url: ruta, method: 'PUT', data: cuerpo, conToken });
 }
 
 export function patch(ruta, cuerpo, conToken = false) {
-  return pedir(ruta, { metodo: 'PATCH', cuerpo, conToken });
+  return pedir({ url: ruta, method: 'PATCH', data: cuerpo, conToken });
 }
 
 export function eliminar(ruta, conToken = false) {
-  return pedir(ruta, { metodo: 'DELETE', conToken });
+  return pedir({ url: ruta, method: 'DELETE', conToken });
 }
 
-/** POST de un formulario con archivos (multipart/form-data). */
+/**
+ * POST de un formulario con archivos (multipart/form-data).
+ * Con un FormData, axios deja que el navegador ponga el Content-Type con el
+ * "boundary" que separa cada parte. No hay que declararlo a mano.
+ */
 export function postFormulario(ruta, formData, conToken = true) {
-  return pedir(ruta, { metodo: 'POST', cuerpo: formData, conToken, esFormulario: true });
+  return pedir({ url: ruta, method: 'POST', data: formData, conToken });
 }
 
 /** PUT de un formulario con archivos (multipart/form-data). */
 export function putFormulario(ruta, formData, conToken = true) {
-  return pedir(ruta, { metodo: 'PUT', cuerpo: formData, conToken, esFormulario: true });
+  return pedir({ url: ruta, method: 'PUT', data: formData, conToken });
 }

@@ -12,12 +12,14 @@
    el backend y nosotros mostramos lo que nos manda. Si cada lado hiciera su
    propia cuenta, podríamos mostrar un total distinto al que se cobra.
 
-   Cada operación del carrito (cambiar cantidad, quitar, vaciar) devuelve el
-   carrito completo ya actualizado, así que con esa respuesta refrescamos la
-   pantalla sin pedir los datos otra vez.
+   Con Redux, el carrito vive en el carritoSlice: esta vista y el contador del
+   navbar leen el mismo dato del store. Cada operación (cambiar cantidad,
+   quitar, vaciar) es un thunk; el backend devuelve el carrito completo ya
+   actualizado y el slice lo guarda, así que la pantalla se refresca sola.
    ========================================================================== */
 
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
@@ -25,25 +27,32 @@ import Icono from '../components/Icono';
 import LineaCarrito from '../components/LineaCarrito';
 import PasosCompra from '../components/PasosCompra';
 import Vacio from '../components/Vacio';
-import { actualizarCantidad, quitarDelCarrito, vaciarCarrito } from '../api/carrito';
 import { precio } from '../formato';
+import {
+  cambiarCantidad as cambiarCantidadThunk,
+  limpiarErrorCarrito,
+  quitarDelCarrito,
+  vaciarCarrito,
+} from '../store/carritoSlice';
+import { avisar } from '../store/avisosSlice';
 
-/**
- * El carrito y su estado de carga vienen de App, que es quien los tiene para
- * el contador del navbar. Si esta vista los pidiera por su cuenta, entrar al
- * carrito dispararía dos veces la misma request.
- */
-function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
-  // Error propio de las operaciones que se hacen desde esta pantalla (cambiar
-  // una cantidad, quitar, vaciar). Arranca con el que pueda traer la carga
-  // inicial, si es que falló.
-  const [error, setError] = useState(errorInicial || '');
-
-  // "ocupado" bloquea los botones mientras hay una operación en curso, para
-  // que el usuario no dispare dos cambios encima del mismo item.
-  const [ocupado, setOcupado] = useState(false);
-
+function Carrito() {
+  /*
+   * Todo viene del carritoSlice:
+   * - datos: el carrito (lo pidió App cuando entró el comprador),
+   * - cargando: la carga inicial,
+   * - ocupado: hay una operación en curso, así el usuario no dispara dos
+   *   cambios encima del mismo item,
+   * - error: el último error del carrito.
+   */
+  const { datos: carrito, cargando, ocupado, error } = useSelector((state) => state.carrito);
+  const dispatch = useDispatch();
   const navegar = useNavigate();
+
+  // Al salir de la pantalla limpiamos el error, así no aparece la próxima vez.
+  useEffect(() => {
+    return () => dispatch(limpiarErrorCarrito());
+  }, [dispatch]);
 
   /** Cambia la cantidad de una línea. */
   async function cambiarCantidad(item, cantidadNueva) {
@@ -54,30 +63,17 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
       return;
     }
 
-    setOcupado(true);
-    setError('');
-
-    try {
-      setCarrito(await actualizarCantidad(item.id, cantidadNueva));
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setOcupado(false);
-    }
+    // Si falla, el error queda en el slice y se muestra arriba.
+    dispatch(cambiarCantidadThunk({ itemId: item.id, cantidad: cantidadNueva }));
   }
 
   /** Saca una línea del carrito. */
   async function quitar(item) {
-    setOcupado(true);
-    setError('');
-
     try {
-      setCarrito(await quitarDelCarrito(item.id));
-      avisar('info', `Sacaste ${item.productName} del carrito.`);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setOcupado(false);
+      await dispatch(quitarDelCarrito(item.id)).unwrap();
+      dispatch(avisar('info', `Sacaste ${item.productName} del carrito.`));
+    } catch {
+      // El error ya quedó en el slice.
     }
   }
 
@@ -86,22 +82,19 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
     // Es una acción destructiva, así que pedimos confirmación.
     if (!window.confirm('¿Seguro que querés vaciar el carrito?')) return;
 
-    setOcupado(true);
-    setError('');
-
     try {
-      setCarrito(await vaciarCarrito());
-      avisar('info', 'Vaciaste el carrito.');
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setOcupado(false);
+      await dispatch(vaciarCarrito()).unwrap();
+      dispatch(avisar('info', 'Vaciaste el carrito.'));
+    } catch {
+      // El error ya quedó en el slice.
     }
   }
 
   /* ---------------------------------------------------------------- */
 
-  if (cargando) {
+  // Si todavía no llegó el carrito (por ejemplo, justo después de un F5),
+  // mostramos la carga en vez de un "carrito vacío" que no es cierto.
+  if (cargando || (!carrito && !error)) {
     return (
       <div className="contenedor">
         <Cargando texto="Abriendo tu carrito..." />
@@ -146,7 +139,7 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
         )}
       </div>
 
-      <Aviso tipo="error" alCerrar={() => setError('')}>
+      <Aviso tipo="error" alCerrar={() => dispatch(limpiarErrorCarrito())}>
         {error}
       </Aviso>
 

@@ -1,7 +1,12 @@
 # Mesa Llena — frontend
 
-Interfaz de usuario del e-commerce de juegos de mesa. Segunda entrega del TPO de
-Aplicaciones Interactivas (UADE, 2º cuatrimestre 2026).
+Interfaz de usuario del e-commerce de juegos de mesa. **Tercera entrega** del TPO
+de Aplicaciones Interactivas (UADE, 2º cuatrimestre 2026): el estado global pasó
+a **Redux Toolkit** y las requests a **axios**.
+
+> Este repositorio tiene las dos versiones en ramas separadas:
+> - `entrega-2`: la segunda entrega (estado con `useState` y props, `fetch`).
+> - `entrega-3`: esta, con Redux Toolkit y axios.
 
 Todo lo que se ve acá está conectado al backend real. No hay datos mockeados:
 cada pantalla pide la información a la API y muestra lo que el backend responde.
@@ -55,16 +60,29 @@ alguien levanta el backend en otro puerto, se cambia ahí y nada más.
 
 ```
 src/
-├── main.jsx          Monta React y envuelve todo en el BrowserRouter
-├── App.jsx           Estado compartido (sesión y carrito) + todas las rutas
+├── main.jsx          Monta React; envuelve todo en el Provider de Redux y el BrowserRouter
+├── App.jsx           Las rutas y los efectos de toda la app (carrito, sesión vencida, avisos)
 ├── index.css         La paleta de Mesa Llena y los estilos base
 ├── App.css           Los estilos de cada componente
 ├── formato.js        Precios, fechas e imágenes en Base64
 ├── tarjeta.js        Validaciones del formulario de pago (Luhn, vencimiento, marca)
 ├── assets/           La foto de la portada del catálogo
 │
-├── api/              El único lugar donde se escribe "fetch"
-│   ├── cliente.js        Arma la request, pone el token, traduce los errores
+├── store/            Redux Toolkit: el store y un slice por entidad
+│   ├── store.js          configureStore con todos los reducers
+│   ├── authSlice.js      La sesión (User)
+│   ├── usuariosSlice.js  La administración de cuentas (User, vista ADMIN)
+│   ├── productosSlice.js Catálogo, detalle y gestión (Product)
+│   ├── categoriasSlice.js Las categorías (Category)
+│   ├── carritoSlice.js   El carrito (Cart)
+│   ├── ordenesSlice.js   Historial, detalle y pago (Order)
+│   └── avisosSlice.js    El cartelito flotante (estado de la interfaz)
+│
+├── hooks/
+│   └── useAgregarAlCarrito.js  La lógica del botón "Agregar", compartida
+│
+├── api/              Las requests al backend (las llaman los thunks)
+│   ├── cliente.js        Instancia de axios con interceptores (token y errores)
 │   ├── sesion.js         Guarda y lee el JWT de localStorage
 │   ├── autenticacion.js  /api/v1/auth  (registro y login)
 │   ├── productos.js      /products     (catálogo y gestión)
@@ -107,14 +125,35 @@ responder 403 porque su token dice `USER`.
 
 ## Decisiones
 
-**React 18 + Vite + react-router-dom, y nada más.** Es exactamente el stack que
-dio la cátedra. Sin axios: `fetch` pelado, como se vio en clase.
+**React 18 + Vite + react-router-dom + Redux Toolkit + axios.** Es el stack de la
+cátedra para la tercera entrega.
 
-**Estado local, no Redux.** El estado que comparten varias vistas (la sesión y el
-carrito) vive en `App.jsx` y baja por props. Es el flujo unidireccional de React:
-el padre manda los datos y el hijo comunica los eventos. Los `fetch` están
-concentrados en `api/`, lo que mantiene separada la comunicación con el backend
-de la lógica de las vistas y facilita futuros cambios en el manejo del estado.
+**Redux Toolkit para el estado global.** El store (`store/store.js`) se arma con
+`configureStore` y tiene **un slice por entidad de la base de datos**: sesión,
+cuentas, productos, categorías, carrito y órdenes (más uno chico para los avisos).
+Cada slice:
+
+- define su estado inicial y sus reducers con `createSlice`;
+- hace los pedidos al backend con `createAsyncThunk`, que genera las tres
+  acciones del ciclo de la promesa: **pending** (cargando), **fulfilled** (llegaron
+  los datos) y **rejected** (error);
+- maneja esas tres acciones en `extraReducers`, así la interfaz siempre sabe si
+  está cargando, si hubo error y qué datos mostrar.
+
+Los componentes leen el estado con **`useSelector`** y disparan acciones con
+**`useDispatch`**. El `<Provider store={store}>` está en `main.jsx`, así que ya no
+hace falta pasar el usuario o el carrito por props: el navbar y la vista del
+carrito leen el mismo dato del store y siempre coinciden.
+
+**Qué queda en `useState`.** Lo que es de una sola pantalla: lo que se escribe en
+un formulario, los filtros del catálogo, la página que se está mirando, el menú
+abierto. A Redux va lo que comparten varias partes de la app o viene del backend.
+
+**axios en vez de fetch.** Todas las requests pasan por `api/cliente.js`, una
+instancia de axios con dos **interceptores**: el de request agrega el token y el
+de response traduce los errores del backend a un mensaje en castellano. Como en
+la segunda entrega los `fetch` ya estaban concentrados en ese archivo, el cambio
+se hizo ahí y el resto de `api/` quedó igual.
 
 **Sin librería de estilos.** La profesora pidió elegir una sola y no mezclarlas.
 Elegimos no usar ninguna: CSS propio con variables, así el frontend queda liviano.

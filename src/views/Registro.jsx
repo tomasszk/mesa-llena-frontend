@@ -15,11 +15,12 @@
    es la que de verdad protege los datos.
    ========================================================================== */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Logo from '../components/Logo';
-import { registrarse } from '../api/autenticacion';
+import { limpiarErrorAuth, registrarse } from '../store/authSlice';
 
 const CAMPOS_VACIOS = {
   name: '',
@@ -30,13 +31,20 @@ const CAMPOS_VACIOS = {
   repetirPassword: '',
 };
 
-function Registro({ alIniciarSesion }) {
+function Registro() {
+  // Lo que se escribe y los errores de cada campo son de este formulario.
   const [datos, setDatos] = useState(CAMPOS_VACIOS);
   const [errores, setErrores] = useState({});
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
+
+  // El estado del pedido al backend lo lleva el authSlice.
+  const { enviando, error } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
 
   const navegar = useNavigate();
+
+  useEffect(() => {
+    dispatch(limpiarErrorAuth());
+  }, [dispatch]);
 
   function alCambiar(evento) {
     const { name, value } = evento.target;
@@ -44,7 +52,7 @@ function Registro({ alIniciarSesion }) {
 
     // Sacamos el error de ese campo en particular mientras lo está corrigiendo.
     setErrores({ ...errores, [name]: undefined });
-    setError('');
+    if (error) dispatch(limpiarErrorAuth());
   }
 
   /**
@@ -84,27 +92,23 @@ function Registro({ alIniciarSesion }) {
 
     if (!validar()) return;
 
-    setEnviando(true);
-    setError('');
-
     try {
       // El backend devuelve el token igual que en el login, así que el usuario
       // queda logueado de una y no tiene que ingresar sus datos dos veces.
-      const respuesta = await registrarse({
-        username: datos.username.trim(),
-        email: datos.email.trim(),
-        password: datos.password,
-        name: datos.name.trim(),
-        surname: datos.surname.trim(),
-      });
+      await dispatch(
+        registrarse({
+          username: datos.username.trim(),
+          email: datos.email.trim(),
+          password: datos.password,
+          name: datos.name.trim(),
+          surname: datos.surname.trim(),
+        }),
+      ).unwrap();
 
-      alIniciarSesion(respuesta);
       navegar('/', { replace: true });
-    } catch (e) {
-      // Acá cae, por ejemplo, "Ya existe un usuario con ese email".
-      setError(e.message);
-    } finally {
-      setEnviando(false);
+    } catch {
+      // Acá cae, por ejemplo, "Ya existe un usuario con ese email". El
+      // mensaje quedó en state.auth.error y se muestra en el formulario.
     }
   }
 

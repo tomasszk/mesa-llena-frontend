@@ -1,21 +1,21 @@
 /* ==========================================================================
    App: el componente padre de toda la aplicación
    --------------------------------------------------------------------------
-   Acá viven las dos cosas que necesitan varias vistas a la vez:
+   En la segunda entrega App guardaba en useState el usuario, el carrito y los
+   avisos, y se los pasaba por props a cada vista. En la tercera ese estado
+   compartido se mudó a Redux (src/store/): cada componente lee lo que necesita
+   con useSelector y despacha acciones con useDispatch. Ya no hay que pasar
+   nada de mano en mano.
 
-   - usuario: quién está logueado y con qué rol.
-   - carrito: el carrito del comprador, para que el contador del navbar y la
-     vista del carrito muestren siempre lo mismo.
-
-   Las vistas no guardan estas dos cosas por su cuenta: las reciben por props
-   desde acá. Ese es el flujo unidireccional de React, el componente padre
-   manda los datos hacia abajo y los hijos avisan hacia arriba cuando pasa algo.
-
-   El estado compartido se mantiene centralizado acá para evitar duplicarlo entre
-   vistas y mantener un flujo de datos claro y predecible.
+   Lo que queda acá:
+   - las rutas,
+   - tres efectos que son de toda la aplicación: cargar el carrito cuando
+     entra un comprador, reaccionar cuando vence la sesión, y cerrar solo el
+     cartelito de aviso.
    ========================================================================== */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Route, Routes, useNavigate } from 'react-router-dom';
 
 import Navbar from './components/Navbar';
@@ -37,196 +37,87 @@ import AdminCategorias from './views/admin/AdminCategorias';
 import AdminUsuarios from './views/admin/AdminUsuarios';
 
 import { EVENTO_SESION_EXPIRADA } from './api/cliente';
-import { borrarSesion, guardarSesion, leerUsuario } from './api/sesion';
-import { agregarAlCarrito, obtenerCarrito } from './api/carrito';
+import { sesionCerrada } from './store/authSlice';
+import { cargarCarrito } from './store/carritoSlice';
+import { avisar, cerrarAviso } from './store/avisosSlice';
 
 function App() {
-  /**
-   * El estado del usuario arranca leyendo localStorage.
-   * Le pasamos la función (sin paréntesis) en lugar del resultado para que
-   * React la ejecute una sola vez, en el primer render, y no en cada uno.
-   *
-   * Esto es lo que hace que la sesión sobreviva a un F5.
-   */
-  const [usuario, setUsuario] = useState(leerUsuario);
-
-  const [carrito, setCarrito] = useState(null);
-
-  // El estado de la carga del carrito también vive acá, no en la vista. Si lo
-  // manejara la vista, el carrito se pediría dos veces al entrar: una la pide
-  // App para el contador del navbar y otra la vista para mostrarlo.
-  const [cargandoCarrito, setCargandoCarrito] = useState(false);
-  const [errorCarrito, setErrorCarrito] = useState('');
-
-  // Cartelito flotante para confirmarle al usuario lo que acaba de pasar.
-  const [aviso, setAviso] = useState(null);
-
+  const usuario = useSelector((state) => state.auth.usuario);
+  const aviso = useSelector((state) => state.avisos.actual);
+  const dispatch = useDispatch();
   const navegar = useNavigate();
 
-  /** Muestra el cartelito flotante. tipo: 'exito' | 'error' | 'info' */
-  const avisar = useCallback((tipo, texto) => {
-    // Le ponemos la hora como clave para que, si el usuario agrega dos veces
-    // el mismo producto, React vuelva a montar el cartel y se reinicie la
-    // animación en vez de dejarlo quieto.
-    setAviso({ tipo, texto, clave: Date.now() });
-  }, []);
-
-  /** Vuelve a pedir el carrito al backend y refresca el estado. */
-  const refrescarCarrito = useCallback(async () => {
-    setCargandoCarrito(true);
-    setErrorCarrito('');
-
-    try {
-      setCarrito(await obtenerCarrito());
-    } catch (error) {
-      // El contador del navbar simplemente no se actualiza, pero la vista del
-      // carrito sí tiene que poder contar qué pasó.
-      setErrorCarrito(error.message);
-    } finally {
-      setCargandoCarrito(false);
-    }
-  }, []);
-
   /* ------------------------------------------------------------------
-     El cartelito flotante se cierra solo a los 4 segundos.
-     El return del useEffect es la limpieza: si aparece otro aviso antes de
-     que se cumpla el tiempo, cancelamos el temporizador anterior para que no
-     cierre el aviso nuevo.
+     Cuando entra un comprador, pedimos su carrito (para el contador del
+     navbar). Solo los compradores tienen carrito: el backend le responde
+     403 al ADMIN porque la tienda vende, no compra. Al cerrar sesión, el
+     carritoSlice se limpia solo (escucha la acción sesionCerrada).
      ------------------------------------------------------------------ */
+  const esComprador = usuario?.role === 'USER';
   useEffect(() => {
-    if (!aviso) return;
-
-    const temporizador = setTimeout(() => setAviso(null), 4000);
-    return () => clearTimeout(temporizador);
-  }, [aviso]);
-
-  /* ------------------------------------------------------------------
-     Cada vez que cambia el usuario, recalculamos el carrito.
-     Solo los compradores tienen carrito: el backend le responde 403 al ADMIN
-     porque la tienda vende, no compra.
-     ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (usuario?.role !== 'USER') {
-      setCarrito(null);
-      return;
-    }
-    refrescarCarrito();
-  }, [usuario, refrescarCarrito]);
+    if (esComprador) dispatch(cargarCarrito());
+  }, [esComprador, dispatch]);
 
   /* ------------------------------------------------------------------
      El token vence a las 24 horas. Cuando el cliente HTTP recibe un 401
-     avisa con un evento, y nosotros cerramos la sesión y mandamos al login
-     una sola vez para toda la aplicación.
+     avisa con un evento; acá despachamos la acción de sesión cerrada y
+     mandamos al login, una sola vez para toda la aplicación.
      ------------------------------------------------------------------ */
   useEffect(() => {
     function alExpirarSesion() {
-      setUsuario(null);
-      setCarrito(null);
-      avisar('info', 'Tu sesión venció. Volvé a ingresar.');
+      dispatch(sesionCerrada());
+      dispatch(avisar('info', 'Tu sesión venció. Volvé a ingresar.'));
       navegar('/ingresar');
     }
 
     window.addEventListener(EVENTO_SESION_EXPIRADA, alExpirarSesion);
     return () => window.removeEventListener(EVENTO_SESION_EXPIRADA, alExpirarSesion);
-  }, [navegar, avisar]);
+  }, [dispatch, navegar]);
 
-  /** Login o registro exitoso: guardamos el token y actualizamos el estado. */
-  function alIniciarSesion(respuesta) {
-    guardarSesion(respuesta);
-    setUsuario(leerUsuario());
-  }
+  /* ------------------------------------------------------------------
+     El cartelito flotante se cierra solo a los 4 segundos. Si aparece otro
+     aviso antes, la limpieza del efecto cancela el temporizador anterior.
+     ------------------------------------------------------------------ */
+  useEffect(() => {
+    if (!aviso) return;
 
-  /** Cerrar sesión: se borra el token y el carrito deja de mostrarse. */
-  function alCerrarSesion() {
-    borrarSesion();
-    setUsuario(null);
-    setCarrito(null);
-    avisar('info', 'Cerraste la sesión.');
-  }
-
-  /**
-   * Agregar un producto al carrito.
-   *
-   * Está acá y no en cada vista porque lo usan el catálogo y el detalle del
-   * producto, y las dos tienen que dejar el contador del navbar actualizado.
-   * El backend devuelve el carrito completo después de agregar, así que con
-   * esa respuesta ya refrescamos todo.
-   */
-  async function agregarProducto(producto, cantidad = 1) {
-    // Un visitante sin cuenta no puede comprar: lo mandamos a loguearse.
-    if (!usuario) {
-      avisar('info', 'Iniciá sesión para agregar productos al carrito.');
-      navegar('/ingresar', { state: { volverA: `/productos/${producto.id}` } });
-      return;
-    }
-
-    // La tienda no compra en su propio negocio.
-    if (usuario.role !== 'USER') {
-      avisar('error', 'La cuenta de la tienda no puede comprar. Entrá con una cuenta de comprador.');
-      return;
-    }
-
-    try {
-      const carritoActualizado = await agregarAlCarrito(producto.id, cantidad);
-      setCarrito(carritoActualizado);
-      avisar(
-        'exito',
-        cantidad === 1
-          ? `Agregaste ${producto.name} al carrito.`
-          : `Agregaste ${cantidad} unidades de ${producto.name} al carrito.`,
-      );
-    } catch (error) {
-      // El mensaje viene del backend: por ejemplo "Stock insuficiente para
-      // Catan. Disponible: 2, solicitado: 5".
-      avisar('error', error.message);
-    }
-  }
+    const temporizador = setTimeout(() => dispatch(cerrarAviso()), 4000);
+    return () => clearTimeout(temporizador);
+  }, [aviso, dispatch]);
 
   return (
     <div className="pagina">
-      <Navbar usuario={usuario} carrito={carrito} alCerrarSesion={alCerrarSesion} />
+      <Navbar />
 
       <main>
         <Routes>
           {/* ---------------- Público ---------------- */}
-          <Route
-            path="/"
-            element={<Catalogo usuario={usuario} alAgregar={agregarProducto} />}
-          />
-          <Route
-            path="/productos/:id"
-            element={<DetalleProducto usuario={usuario} alAgregar={agregarProducto} />}
-          />
-          <Route path="/ingresar" element={<Ingresar alIniciarSesion={alIniciarSesion} />} />
-          <Route path="/registro" element={<Registro alIniciarSesion={alIniciarSesion} />} />
+          <Route path="/" element={<Catalogo />} />
+          <Route path="/productos/:id" element={<DetalleProducto />} />
+          <Route path="/ingresar" element={<Ingresar />} />
+          <Route path="/registro" element={<Registro />} />
 
           {/* ---------------- Solo compradores (USER) ---------------- */}
           <Route
             path="/carrito"
             element={
-              <RutaProtegida usuario={usuario} rol="USER">
-                <Carrito
-                  carrito={carrito}
-                  setCarrito={setCarrito}
-                  cargando={cargandoCarrito}
-                  errorInicial={errorCarrito}
-                  avisar={avisar}
-                />
+              <RutaProtegida rol="USER">
+                <Carrito />
               </RutaProtegida>
             }
           />
           <Route
             path="/pagar"
             element={
-              <RutaProtegida usuario={usuario} rol="USER">
-                <Pagar carrito={carrito} setCarrito={setCarrito} cargando={cargandoCarrito} />
+              <RutaProtegida rol="USER">
+                <Pagar />
               </RutaProtegida>
             }
           />
           <Route
             path="/mis-compras"
             element={
-              <RutaProtegida usuario={usuario} rol="USER">
+              <RutaProtegida rol="USER">
                 <MisCompras />
               </RutaProtegida>
             }
@@ -234,7 +125,7 @@ function App() {
           <Route
             path="/mis-compras/:id"
             element={
-              <RutaProtegida usuario={usuario} rol="USER">
+              <RutaProtegida rol="USER">
                 <DetalleCompra />
               </RutaProtegida>
             }
@@ -244,40 +135,40 @@ function App() {
           <Route
             path="/admin/productos"
             element={
-              <RutaProtegida usuario={usuario} rol="ADMIN">
-                <AdminProductos avisar={avisar} />
+              <RutaProtegida rol="ADMIN">
+                <AdminProductos />
               </RutaProtegida>
             }
           />
           <Route
             path="/admin/productos/nuevo"
             element={
-              <RutaProtegida usuario={usuario} rol="ADMIN">
-                <FormularioProducto avisar={avisar} />
+              <RutaProtegida rol="ADMIN">
+                <FormularioProducto />
               </RutaProtegida>
             }
           />
           <Route
             path="/admin/productos/:id/editar"
             element={
-              <RutaProtegida usuario={usuario} rol="ADMIN">
-                <FormularioProducto avisar={avisar} />
+              <RutaProtegida rol="ADMIN">
+                <FormularioProducto />
               </RutaProtegida>
             }
           />
           <Route
             path="/admin/categorias"
             element={
-              <RutaProtegida usuario={usuario} rol="ADMIN">
-                <AdminCategorias avisar={avisar} />
+              <RutaProtegida rol="ADMIN">
+                <AdminCategorias />
               </RutaProtegida>
             }
           />
           <Route
             path="/admin/usuarios"
             element={
-              <RutaProtegida usuario={usuario} rol="ADMIN">
-                <AdminUsuarios usuario={usuario} avisar={avisar} />
+              <RutaProtegida rol="ADMIN">
+                <AdminUsuarios />
               </RutaProtegida>
             }
           />
@@ -287,7 +178,7 @@ function App() {
         </Routes>
       </main>
 
-      <Pie usuario={usuario} />
+      <Pie />
 
       {/* El cartelito flotante de confirmación / error */}
       {aviso && (

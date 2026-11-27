@@ -4,22 +4,27 @@
    Todos los links llevan a pantallas que existen de verdad: las categorías
    salen del backend (las mismas que los chips del catálogo) y los accesos de
    "Tu cuenta" cambian según quién esté logueado, igual que el navbar.
+
+   Las categorías y el usuario se leen del store. Si las categorías ya las
+   pidió el catálogo, cargarCategorias no vuelve a pedirlas (ver su
+   "condition" en categoriasSlice).
    ========================================================================== */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import Logo from './Logo';
-import { obtenerCategorias } from '../api/categorias';
+import { cargarCategorias } from '../store/categoriasSlice';
 
-function Pie({ usuario }) {
-  const [categorias, setCategorias] = useState([]);
+function Pie() {
+  const usuario = useSelector((state) => state.auth.usuario);
+  const categorias = useSelector((state) => state.categorias.lista);
+  const dispatch = useDispatch();
 
-  // Se piden una sola vez. Si fallan, el pie se muestra igual sin esa columna.
+  // Si fallan, el pie se muestra igual sin esa columna.
   useEffect(() => {
-    obtenerCategorias()
-      .then((pagina) => setCategorias(pagina.content ?? []))
-      .catch(() => setCategorias([]));
-  }, []);
+    dispatch(cargarCategorias());
+  }, [dispatch]);
 
   const esAdmin = usuario?.role === 'ADMIN';
   const esComprador = usuario?.role === 'USER';

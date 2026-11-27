@@ -18,35 +18,50 @@
 
    El id del producto sale de la URL con useParams: la ruta está declarada
    como /productos/:id, así que useParams() devuelve { id }.
+
+   Con Redux, el producto y los relacionados vienen del productosSlice. Lo
+   que es solo de esta pantalla (la foto que se está mirando, la cantidad,
+   los colores) sigue en useState.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
 import TarjetaChica from '../components/TarjetaChica';
-import { obtenerProducto, obtenerProductos } from '../api/productos';
+import { cargarProducto, cargarRelacionados } from '../store/productosSlice';
+import useAgregarAlCarrito from '../hooks/useAgregarAlCarrito';
 import { imagenBase64, precio, primeraImagen } from '../formato';
 import { colorDominante, variablesDeTema } from '../colorDeImagen';
 
 /** Cuántos juegos de la misma categoría mostramos abajo del detalle. */
 const RELACIONADOS = 4;
 
-function DetalleProducto({ usuario, alAgregar }) {
+function DetalleProducto() {
   const { id } = useParams();
 
-  const [producto, setProducto] = useState(null);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
+  const usuario = useSelector((state) => state.auth.usuario);
+  const {
+    detalle,
+    cargandoDetalle,
+    errorDetalle: error,
+    relacionados,
+  } = useSelector((state) => state.productos);
+  const dispatch = useDispatch();
+  const agregarAlCarrito = useAgregarAlCarrito();
+
+  // El store puede tener todavía el producto que se miró antes. Mientras no
+  // llegue el de este id, lo tratamos como "cargando" para no mostrar el
+  // juego equivocado ni por un instante.
+  const producto = detalle && String(detalle.id) === String(id) ? detalle : null;
+  const cargando = cargandoDetalle || (!producto && !error);
 
   // Cuál de las fotos se está mirando en grande.
   const [imagenActiva, setImagenActiva] = useState(0);
 
   const [cantidad, setCantidad] = useState(1);
   const [agregando, setAgregando] = useState(false);
-
-  // Otros juegos de la misma categoría, para que el usuario siga mirando.
-  const [relacionados, setRelacionados] = useState([]);
 
   // Los colores sacados de la caja del juego.
   const [tema, setTema] = useState(null);
@@ -58,32 +73,15 @@ function DetalleProducto({ usuario, alAgregar }) {
      sin esto seguiría mostrando el producto anterior.
      ------------------------------------------------------------------ */
   useEffect(() => {
-    let cancelado = false;
-
-    setCargando(true);
-    setError('');
     setImagenActiva(0);
     setCantidad(1);
     setTema(null);
 
-    obtenerProducto(id)
-      .then((datos) => {
-        if (!cancelado) setProducto(datos);
-      })
-      .catch((e) => {
-        if (!cancelado) {
-          setError(e.message);
-          setProducto(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [id]);
+    // La limpieza cancela el pedido si el usuario pasa a otro producto antes
+    // de que llegue la respuesta.
+    const pedido = dispatch(cargarProducto(id));
+    return () => pedido.abort();
+  }, [dispatch, id]);
 
   /* ------------------------------------------------------------------
      Cuando ya tenemos la foto, le sacamos el color dominante. Es una
@@ -114,39 +112,23 @@ function DetalleProducto({ usuario, alAgregar }) {
   const categoriaId = producto?.categoryId;
 
   useEffect(() => {
-    if (!categoriaId) {
-      setRelacionados([]);
-      return;
-    }
+    if (!categoriaId) return;
 
-    let cancelado = false;
-
-    // Pedimos uno de más, porque uno de los que vuelven es el que ya estamos
-    // mirando y lo vamos a descartar.
-    obtenerProductos({ categoryId: categoriaId, size: RELACIONADOS + 1 })
-      .then((respuesta) => {
-        if (cancelado) return;
-
-        const otros = (respuesta.content ?? [])
-          .filter((p) => String(p.id) !== String(id))
-          .slice(0, RELACIONADOS);
-
-        setRelacionados(otros);
-      })
-      .catch(() => {
-        // Es contenido secundario: si falla, simplemente no mostramos la
-        // sección. No tiene sentido avisarle nada al usuario por esto.
-        if (!cancelado) setRelacionados([]);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [categoriaId, id]);
+    // Es contenido secundario: si falla, simplemente no se muestra la
+    // sección (el thunk saca de la lista el producto que ya estamos mirando).
+    const pedido = dispatch(
+      cargarRelacionados({
+        categoryId: categoriaId,
+        excluirId: Number(id),
+        cantidad: RELACIONADOS,
+      }),
+    );
+    return () => pedido.abort();
+  }, [dispatch, categoriaId, id]);
 
   async function agregar() {
     setAgregando(true);
-    await alAgregar(producto, cantidad);
+    await agregarAlCarrito(producto, cantidad);
     setAgregando(false);
   }
 

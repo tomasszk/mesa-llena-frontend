@@ -8,14 +8,18 @@
    2) Si hay alguien logueado pero con el rol equivocado (un comprador
       intentando entrar al panel de la tienda), le avisa que no tiene permiso.
 
+   El usuario logueado lo lee del store de Redux.
+
    Esto es solo para la experiencia de uso: la seguridad de verdad está en el
    backend. Aunque alguien escriba /admin/productos a mano en la barra de
    direcciones, los endpoints le van a responder 403 porque su token dice USER.
    ========================================================================== */
 
+import { useSelector } from 'react-redux';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
-function RutaProtegida({ usuario, rol, children }) {
+function RutaProtegida({ rol, children }) {
+  const usuario = useSelector((state) => state.auth.usuario);
   const ubicacion = useLocation();
 
   // --- Control 1: ¿hay sesión? ---

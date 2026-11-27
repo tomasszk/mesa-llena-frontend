@@ -3,22 +3,32 @@
    --------------------------------------------------------------------------
    Cubre "Autenticación de usuarios mediante usuario y contraseña (login)".
 
-   El backend responde con { access_token, role, username }. El token lo
-   guardamos en localStorage (lo hace App a través de alIniciarSesion) y el
-   rol nos sirve para saber a dónde mandar al usuario: la tienda va al panel
-   de administración, el comprador al catálogo.
+   El backend responde con { access_token, role, username }. Despachamos el
+   thunk iniciarSesion del authSlice: guarda el token en localStorage y deja
+   al usuario en el store. El rol nos sirve para saber a dónde mandarlo: la
+   tienda va al panel de administración, el comprador al catálogo.
+
+   "enviando" y "error" vienen del slice (los estados pending y rejected del
+   thunk). Lo que se está escribiendo en el formulario es solo de esta
+   pantalla, así que sigue en useState.
    ========================================================================== */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Logo from '../components/Logo';
-import { iniciarSesion } from '../api/autenticacion';
+import { iniciarSesion, limpiarErrorAuth } from '../store/authSlice';
 
-function Ingresar({ alIniciarSesion }) {
+function Ingresar() {
   const [datos, setDatos] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const { enviando, error } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+
+  // Al entrar, borramos un error que haya quedado de otro formulario.
+  useEffect(() => {
+    dispatch(limpiarErrorAuth());
+  }, [dispatch]);
 
   const navegar = useNavigate();
   const ubicacion = useLocation();
@@ -45,7 +55,9 @@ function Ingresar({ alIniciarSesion }) {
 
     const esRutaDeTienda = volverA.startsWith('/admin');
     const esRutaDeComprador =
-      volverA.startsWith('/carrito') || volverA.startsWith('/mis-compras');
+      volverA.startsWith('/carrito') ||
+      volverA.startsWith('/pagar') ||
+      volverA.startsWith('/mis-compras');
 
     if (rol === 'ADMIN' && esRutaDeComprador) return inicio;
     if (rol === 'USER' && esRutaDeTienda) return inicio;
@@ -58,26 +70,22 @@ function Ingresar({ alIniciarSesion }) {
     setDatos({ ...datos, [name]: value });
     // Al primer cambio borramos el error anterior: si el usuario está
     // corrigiendo la contraseña, el cartel rojo viejo ya no aplica.
-    setError('');
+    if (error) dispatch(limpiarErrorAuth());
   }
 
   async function enviar(evento) {
     evento.preventDefault();
 
-    setEnviando(true);
-    setError('');
-
     try {
-      const respuesta = await iniciarSesion(datos);
-      alIniciarSesion(respuesta);
+      // unwrap() devuelve lo que devolvió el thunk (el usuario logueado) o
+      // lanza el error si el login falló.
+      const usuario = await dispatch(iniciarSesion(datos)).unwrap();
 
       // replace: true reemplaza el login en el historial, así el botón de
       // "atrás" del navegador no lo trae de vuelta al formulario.
-      navegar(destino(respuesta.role), { replace: true });
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setEnviando(false);
+      navegar(destino(usuario.role), { replace: true });
+    } catch {
+      // El mensaje ya quedó en el slice (state.auth.error) y se muestra arriba.
     }
   }
 

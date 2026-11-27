@@ -4,49 +4,44 @@
    Es el listado de órdenes del usuario logueado. El backend lo trae ordenado
    de la más nueva a la más vieja y solo devuelve las del dueño del token:
    nadie puede ver las compras de otra persona.
+
+   Las órdenes vienen del ordenesSlice. La página que se está mirando es solo
+   de esta pantalla y queda en useState.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
 import Paginador from '../components/Paginador';
 import Vacio from '../components/Vacio';
-import { obtenerMisOrdenes } from '../api/ordenes';
 import { fechaHora, precio } from '../formato';
+import { cargarMisOrdenes } from '../store/ordenesSlice';
 
 const POR_PAGINA = 10;
 
 function MisCompras() {
-  const [ordenes, setOrdenes] = useState([]);
+  const {
+    lista: ordenes,
+    totalPaginas,
+    cargoLista,
+    cargandoLista,
+    errorLista: error,
+  } = useSelector((state) => state.ordenes);
+  const dispatch = useDispatch();
+
   const [pagina, setPagina] = useState(0);
-  const [totalPaginas, setTotalPaginas] = useState(0);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
+
+  // Mientras no llegó la primera página mostramos la carga, no un "no
+  // compraste nada" que todavía no sabemos si es cierto.
+  const cargando = cargandoLista || (!cargoLista && !error);
 
   useEffect(() => {
-    let cancelado = false;
-
-    setCargando(true);
-    setError('');
-
-    obtenerMisOrdenes({ page: pagina, size: POR_PAGINA })
-      .then((respuesta) => {
-        if (cancelado) return;
-        setOrdenes(respuesta.content ?? []);
-        setTotalPaginas(respuesta.totalPages ?? 0);
-      })
-      .catch((e) => {
-        if (!cancelado) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [pagina]);
+    // Si el usuario cambia de página rápido, la limpieza cancela el pedido viejo.
+    const pedido = dispatch(cargarMisOrdenes({ page: pagina, size: POR_PAGINA }));
+    return () => pedido.abort();
+  }, [dispatch, pagina]);
 
   if (cargando) {
     return (

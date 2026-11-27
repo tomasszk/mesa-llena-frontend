@@ -9,20 +9,25 @@
    se hace el checkout, justamente para que una orden vieja no cambie de total
    si mañana cambiamos el precio del juego.
 
+   La orden viene del ordenesSlice. Si venimos de pagar, ya está en el store
+   (el thunk "pagar" la deja como orden actual) y el comprobante aparece al
+   instante; igual se vuelve a pedir al backend para mostrar lo guardado.
+
    El cartel verde de "pago aprobado" aparece solo cuando venimos del pago.
    Eso lo sabemos por el state que nos manda la vista de Pago al navegar hasta
    acá: si alguien entra a esta dirección más tarde, no hay state y el cartel
    no se muestra.
    ========================================================================== */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
 import Icono from '../components/Icono';
 import PasosCompra from '../components/PasosCompra';
-import { obtenerOrden } from '../api/ordenes';
 import { fechaHora, precio } from '../formato';
+import { cargarOrden } from '../store/ordenesSlice';
 
 function DetalleCompra() {
   const { id } = useParams();
@@ -30,33 +35,19 @@ function DetalleCompra() {
 
   const recienComprada = ubicacion.state?.recienComprada === true;
 
-  const [orden, setOrden] = useState(null);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
+  const { actual, cargandoActual, errorActual: error } = useSelector((state) => state.ordenes);
+  const dispatch = useDispatch();
+
+  // El store puede tener otra orden (la que se miró antes): solo usamos la
+  // que corresponde al id de la URL.
+  const orden = actual && String(actual.id) === String(id) ? actual : null;
 
   useEffect(() => {
-    let cancelado = false;
+    const pedido = dispatch(cargarOrden(id));
+    return () => pedido.abort();
+  }, [dispatch, id]);
 
-    setCargando(true);
-    setError('');
-
-    obtenerOrden(id)
-      .then((datos) => {
-        if (!cancelado) setOrden(datos);
-      })
-      .catch((e) => {
-        if (!cancelado) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [id]);
-
-  if (cargando) {
+  if (!orden && (cargandoActual || !error)) {
     return (
       <div className="contenedor">
         <Cargando texto="Buscando la compra..." />

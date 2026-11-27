@@ -17,10 +17,18 @@
 
    De la tarjeta, el backend guarda solo la marca y los últimos 4 números. El
    número completo y el código de seguridad no se guardan en ningún lado: ni
-   en la base de datos ni en el localStorage.
+   en la base de datos, ni en el localStorage, ni en el store de Redux (los
+   datos de la tarjeta son estado local de este formulario y se borran
+   después de pagar).
+
+   Con Redux: el carrito sale del carritoSlice y el pago es el thunk "pagar"
+   del ordenesSlice, que guarda si está procesando, el error y si la tarjeta
+   fue rechazada. Cuando el pago sale bien, el carritoSlice se vacía solo
+   (escucha la acción pagar.fulfilled).
    ========================================================================== */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
@@ -28,9 +36,9 @@ import Icono from '../components/Icono';
 import PasosCompra from '../components/PasosCompra';
 import TarjetaVisual from '../components/TarjetaVisual';
 import Vacio from '../components/Vacio';
-import { obtenerCarrito } from '../api/carrito';
-import { hacerCheckout } from '../api/ordenes';
 import { precio } from '../formato';
+import { cargarCarrito } from '../store/carritoSlice';
+import { limpiarErrorPago, pagar as pagarThunk } from '../store/ordenesSlice';
 import {
   detectarMarca,
   estaVencida,
@@ -52,8 +60,20 @@ const TARJETA_VACIA = {
   codigo: '',
 };
 
-function Pagar({ carrito, setCarrito, cargando }) {
+function Pagar() {
+  const { datos: carrito, cargando, error: errorCarrito } = useSelector((state) => state.carrito);
+  const {
+    pagando: procesando,
+    errorPago: error,
+    pagoRechazado: rechazado,
+  } = useSelector((state) => state.ordenes);
+  const dispatch = useDispatch();
   const navegar = useNavigate();
+
+  // Al entrar, borramos el resultado de un intento de pago anterior.
+  useEffect(() => {
+    dispatch(limpiarErrorPago());
+  }, [dispatch]);
 
   // --- Lo que carga el comprador ---
   const [medio, setMedio] = useState('CREDIT_CARD');
@@ -63,11 +83,8 @@ function Pagar({ carrito, setCarrito, cargando }) {
   // Con el foco en el código de seguridad, el dibujo muestra el dorso.
   const [mostrarDorso, setMostrarDorso] = useState(false);
 
-  // --- Estado del envío ---
-  const [errores, setErrores] = useState({}); // un mensaje por campo
-  const [error, setError] = useState(''); // el error que devuelve el backend
-  const [rechazado, setRechazado] = useState(false); // la pasarela dijo que no (402)
-  const [procesando, setProcesando] = useState(false);
+  // Un mensaje por campo, de la validación del formulario.
+  const [errores, setErrores] = useState({});
 
   const marca = detectarMarca(tarjeta.numero);
 
@@ -145,13 +162,9 @@ function Pagar({ carrito, setCarrito, cargando }) {
 
     const { mes, anio } = leerVencimiento(tarjeta.vencimiento);
 
-    setProcesando(true);
-    setError('');
-    setRechazado(false);
-
-    try {
-      // Es el body de la CheckoutRequest del backend.
-      const orden = await hacerCheckout({
+    // Es el body de la CheckoutRequest del backend.
+    const accion = await dispatch(
+      pagarThunk({
         paymentMethod: medio,
         cardHolder: tarjeta.titular.trim(),
         cardNumber: tarjeta.numero,
@@ -159,39 +172,39 @@ function Pagar({ carrito, setCarrito, cargando }) {
         expiryYear: anio,
         cvv: tarjeta.codigo,
         installments: cuotas,
-      });
+      }),
+    );
 
+    // Si falló, subimos la pantalla para que se vea el cartel del error, que
+    // está arriba de todo (el botón de pagar queda abajo).
+    if (!pagarThunk.fulfilled.match(accion)) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // pagarThunk.fulfilled.match(accion) dice si el thunk terminó bien.
+    if (pagarThunk.fulfilled.match(accion)) {
       // Borramos los datos de la tarjeta de la memoria apenas se usan.
       setTarjeta(TARJETA_VACIA);
-      setCarrito({ ...carrito, items: [], total: 0 });
 
       // Al comprobante. El state le avisa que venimos de pagar, para que
       // muestre el cartel de "pago aprobado".
-      navegar(`/mis-compras/${orden.id}`, { state: { recienComprada: true } });
-    } catch (e) {
-      setError(e.message);
-
-      if (e.status === 402) {
-        // La pasarela rechazó la tarjeta: el carrito sigue igual, que pruebe
-        // con otra. Borramos el código de seguridad, como hace cualquier tienda.
-        setRechazado(true);
-        setTarjeta({ ...tarjeta, codigo: '' });
-      } else {
-        // Puede ser un problema de stock (alguien se llevó las últimas
-        // unidades mientras pagaba): recargamos el carrito para que el
-        // resumen muestre lo que hay de verdad.
-        obtenerCarrito()
-          .then(setCarrito)
-          .catch(() => {});
-      }
-    } finally {
-      setProcesando(false);
+      navegar(`/mis-compras/${accion.payload.id}`, { state: { recienComprada: true } });
+    } else if (accion.payload?.status === 402) {
+      // La pasarela rechazó la tarjeta: el carrito sigue igual, que pruebe
+      // con otra. Borramos el código de seguridad, como hace cualquier tienda.
+      setTarjeta({ ...tarjeta, codigo: '' });
+    } else {
+      // Puede ser un problema de stock (alguien se llevó las últimas
+      // unidades mientras pagaba): recargamos el carrito para que el
+      // resumen muestre lo que hay de verdad.
+      dispatch(cargarCarrito());
     }
   }
 
   /* ---------------------------------------------------------------- */
 
-  if (cargando) {
+  // Si todavía no llegó el carrito (por ejemplo, después de un F5), esperamos.
+  if (cargando || (!carrito && !errorCarrito)) {
     return (
       <div className="contenedor">
         <Cargando texto="Preparando el pago..." />
@@ -248,7 +261,7 @@ function Pagar({ carrito, setCarrito, cargando }) {
           </div>
         </div>
       ) : (
-        <Aviso tipo="error" alCerrar={() => setError('')}>
+        <Aviso tipo="error" alCerrar={() => dispatch(limpiarErrorPago())}>
           {error}
         </Aviso>
       )}

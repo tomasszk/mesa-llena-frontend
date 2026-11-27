@@ -12,33 +12,47 @@
    cosas que la tienda cambia más seguido, y el backend tiene un endpoint
    dedicado para cada una (PATCH /products/{id}/stock y /discount). No hace
    falta abrir el formulario completo para tocar un número.
+
+   Con Redux: la lista sale del productosSlice, y cambiar stock, descuento o
+   dar de baja son thunks. Cuando el backend responde, el slice reemplaza (o
+   saca) el producto en la lista, así que no hace falta volver a pedirla.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import Aviso from '../../components/Aviso';
 import Cargando from '../../components/Cargando';
 import Paginador from '../../components/Paginador';
 import Vacio from '../../components/Vacio';
-import {
-  actualizarDescuento,
-  actualizarStock,
-  eliminarProducto,
-  obtenerProductos,
-} from '../../api/productos';
 import { precio, primeraImagen } from '../../formato';
+import {
+  cambiarDescuento,
+  cambiarStock,
+  cargarProductos,
+  darDeBaja,
+} from '../../store/productosSlice';
+import { avisar } from '../../store/avisosSlice';
 
 const POR_PAGINA = 15;
 
-function AdminProductos({ avisar }) {
-  const [productos, setProductos] = useState([]);
-  const [pagina, setPagina] = useState(0);
-  const [totalPaginas, setTotalPaginas] = useState(0);
-  const [totalProductos, setTotalProductos] = useState(0);
+function AdminProductos() {
+  const {
+    lista: productos,
+    totalPaginas,
+    totalElementos,
+    cargando,
+    error: errorCarga,
+    ocupado,
+  } = useSelector((state) => state.productos);
+  const dispatch = useDispatch();
 
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
-  const [ocupado, setOcupado] = useState(false);
+  const [pagina, setPagina] = useState(0);
+  const totalProductos = totalElementos ?? 0;
+
+  // Errores de validación o de una operación, propios de esta pantalla.
+  const [errorOperacion, setError] = useState('');
+  const error = errorOperacion || errorCarga;
 
   /**
    * Qué celda se está editando: { id, campo, valor }.
@@ -47,38 +61,14 @@ function AdminProductos({ avisar }) {
    */
   const [edicion, setEdicion] = useState(null);
 
-  // Se incrementa después de cada cambio para volver a pedir el listado.
+  // Se incrementa después de una baja para volver a pedir el listado (así
+  // la página se completa con el producto que sigue).
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    let cancelado = false;
-
-    setCargando(true);
-    setError('');
-
-    obtenerProductos({ page: pagina, size: POR_PAGINA })
-      .then((respuesta) => {
-        if (cancelado) return;
-        setProductos(respuesta.content ?? []);
-        setTotalPaginas(respuesta.totalPages ?? 0);
-        setTotalProductos(respuesta.totalElements ?? 0);
-      })
-      .catch((e) => {
-        if (!cancelado) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [pagina, version]);
-
-  /** Reemplaza un producto en la lista sin volver a pedir todo el listado. */
-  function reemplazar(actualizado) {
-    setProductos(productos.map((p) => (p.id === actualizado.id ? actualizado : p)));
-  }
+    const pedido = dispatch(cargarProductos({ page: pagina, size: POR_PAGINA }));
+    return () => pedido.abort();
+  }, [dispatch, pagina, version]);
 
   function empezarEdicion(producto, campo) {
     setEdicion({
@@ -110,22 +100,20 @@ function AdminProductos({ avisar }) {
       return;
     }
 
-    setOcupado(true);
     setError('');
 
     try {
-      const actualizado =
+      // El slice reemplaza el producto en la lista con el que devuelve el backend.
+      await dispatch(
         campo === 'stock'
-          ? await actualizarStock(id, numero)
-          : await actualizarDescuento(id, numero);
+          ? cambiarStock({ id, stock: numero })
+          : cambiarDescuento({ id, discount: numero }),
+      ).unwrap();
 
-      reemplazar(actualizado);
       setEdicion(null);
-      avisar('exito', campo === 'stock' ? 'Stock actualizado.' : 'Descuento actualizado.');
+      dispatch(avisar('exito', campo === 'stock' ? 'Stock actualizado.' : 'Descuento actualizado.'));
     } catch (e) {
       setError(e.message);
-    } finally {
-      setOcupado(false);
     }
   }
 
@@ -138,12 +126,11 @@ function AdminProductos({ avisar }) {
     );
     if (!confirmado) return;
 
-    setOcupado(true);
     setError('');
 
     try {
-      await eliminarProducto(producto.id);
-      avisar('exito', `Diste de baja ${producto.name}.`);
+      await dispatch(darDeBaja(producto.id)).unwrap();
+      dispatch(avisar('exito', `Diste de baja ${producto.name}.`));
 
       // Si era el último producto de la página, retrocedemos una página para
       // no quedar mirando una tabla vacía.
@@ -154,8 +141,6 @@ function AdminProductos({ avisar }) {
       }
     } catch (e) {
       setError(e.message);
-    } finally {
-      setOcupado(false);
     }
   }
 

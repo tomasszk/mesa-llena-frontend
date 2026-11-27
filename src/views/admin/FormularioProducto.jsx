@@ -13,11 +13,13 @@
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Aviso from '../../components/Aviso';
 import Cargando from '../../components/Cargando';
-import { actualizarProducto, crearProducto, obtenerProducto } from '../../api/productos';
-import { obtenerCategorias } from '../../api/categorias';
+import { cargarProducto, crearProducto, editarProducto } from '../../store/productosSlice';
+import { cargarCategorias } from '../../store/categoriasSlice';
+import { avisar } from '../../store/avisosSlice';
 import { imagenBase64, precio } from '../../formato';
 
 const CAMPOS_VACIOS = {
@@ -40,13 +42,19 @@ const CAMPOS_VACIOS = {
 const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const TAMANIO_MAXIMO = 5 * 1024 * 1024; // 5 MB por foto
 
-function FormularioProducto({ avisar }) {
+function FormularioProducto() {
   const { id } = useParams();
   const esEdicion = Boolean(id);
   const navegar = useNavigate();
 
+  // Del store: las categorías para el <select> y si se está guardando.
+  const categorias = useSelector((state) => state.categorias.lista);
+  const enviando = useSelector((state) => state.productos.ocupado);
+  const dispatch = useDispatch();
+
+  // Lo que se está cargando en el formulario es un borrador de esta pantalla:
+  // queda en useState hasta que se aprieta "Guardar".
   const [datos, setDatos] = useState(CAMPOS_VACIOS);
-  const [categorias, setCategorias] = useState([]);
 
   // Las fotos nuevas que eligió el usuario (objetos File del navegador).
   const [archivos, setArchivos] = useState([]);
@@ -58,16 +66,14 @@ function FormularioProducto({ avisar }) {
   const [errores, setErrores] = useState({});
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(esEdicion);
-  const [enviando, setEnviando] = useState(false);
 
   /* ------------------------------------------------------------------
      Las categorías se necesitan siempre: sin categoría no se puede publicar.
+     Si ya están en el store, no se vuelven a pedir.
      ------------------------------------------------------------------ */
   useEffect(() => {
-    obtenerCategorias()
-      .then((pagina) => setCategorias(pagina.content ?? []))
-      .catch((e) => setError(e.message));
-  }, []);
+    dispatch(cargarCategorias());
+  }, [dispatch]);
 
   /* ------------------------------------------------------------------
      En modo edición traemos el producto y llenamos el formulario con lo que
@@ -78,7 +84,9 @@ function FormularioProducto({ avisar }) {
 
     let cancelado = false;
 
-    obtenerProducto(id)
+    // unwrap() nos da el producto para llenar el borrador del formulario.
+    dispatch(cargarProducto(id))
+      .unwrap()
       .then((producto) => {
         if (cancelado) return;
 
@@ -108,7 +116,7 @@ function FormularioProducto({ avisar }) {
     return () => {
       cancelado = true;
     };
-  }, [id, esEdicion]);
+  }, [dispatch, id, esEdicion]);
 
   /* ------------------------------------------------------------------
      Previsualización de las fotos elegidas.
@@ -223,7 +231,6 @@ function FormularioProducto({ avisar }) {
 
     if (!validar()) return;
 
-    setEnviando(true);
     setError('');
 
     const cuerpo = {
@@ -245,18 +252,16 @@ function FormularioProducto({ avisar }) {
 
     try {
       if (esEdicion) {
-        await actualizarProducto(id, cuerpo);
-        avisar('exito', 'Guardamos los cambios del producto.');
+        await dispatch(editarProducto({ id, datos: cuerpo })).unwrap();
+        dispatch(avisar('exito', 'Guardamos los cambios del producto.'));
       } else {
-        await crearProducto(cuerpo);
-        avisar('exito', 'Publicamos el producto en el catálogo.');
+        await dispatch(crearProducto(cuerpo)).unwrap();
+        dispatch(avisar('exito', 'Publicamos el producto en el catálogo.'));
       }
 
       navegar('/admin/productos');
     } catch (e) {
       setError(e.message);
-    } finally {
-      setEnviando(false);
     }
   }
 

@@ -8,9 +8,17 @@
    - "Visualización de productos disponibles con fotografía y precio".
    - "Búsqueda y filtrado de productos por categoría, precio, etc."
    - "Opción para añadir productos al carrito".
+
+   Con Redux:
+   - Los productos y las categorías vienen del store (productosSlice y
+     categoriasSlice). La vista despacha los thunks y lee lista, cargando y
+     error con useSelector.
+   - Los filtros, el orden, la página y la vista (grilla o lista) siguen en
+     useState: son de esta pantalla nada más, ningún otro componente los usa.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import ChipsCategorias from '../components/ChipsCategorias';
 import Filtros from '../components/Filtros';
@@ -19,10 +27,11 @@ import Paginador from '../components/Paginador';
 import Aviso from '../components/Aviso';
 import TarjetaEsqueleto from '../components/TarjetaEsqueleto';
 import Vacio from '../components/Vacio';
-import { obtenerProductos } from '../api/productos';
-import { obtenerCategorias } from '../api/categorias';
 import Icono from '../components/Icono';
 import fotoPortada from '../assets/portada.jpg';
+import { cargarProductos } from '../store/productosSlice';
+import { cargarCategorias } from '../store/categoriasSlice';
+import useAgregarAlCarrito from '../hooks/useAgregarAlCarrito';
 
 const POR_PAGINA = 12;
 
@@ -44,12 +53,20 @@ const SIN_FILTROS = {
   onlyAvailable: false,
 };
 
-function Catalogo({ usuario, alAgregar }) {
-  // --- Datos que mostramos ---
-  const [productos, setProductos] = useState([]);
-  const [categorias, setCategorias] = useState([]);
-  const [totalPaginas, setTotalPaginas] = useState(0);
-  const [totalProductos, setTotalProductos] = useState(null);
+function Catalogo() {
+  // --- Lo que viene del store de Redux ---
+  const usuario = useSelector((state) => state.auth.usuario);
+  const categorias = useSelector((state) => state.categorias.lista);
+  const {
+    lista: productos,
+    totalPaginas,
+    totalElementos: totalProductos,
+    cargando,
+    error,
+  } = useSelector((state) => state.productos);
+
+  const dispatch = useDispatch();
+  const agregarAlCarrito = useAgregarAlCarrito();
 
   // --- Qué le pedimos al backend ---
   /*
@@ -72,72 +89,38 @@ function Catalogo({ usuario, alAgregar }) {
   // vista, no cambia lo que se le pide al backend.
   const [vista, setVista] = useState('grilla');
 
-  // --- Los tres estados de cualquier pedido al backend ---
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
-
   // Cuál producto se está agregando, para deshabilitar solo ese botón.
   const [agregandoId, setAgregandoId] = useState(null);
 
   /* ------------------------------------------------------------------
-     Las categorías se piden UNA sola vez, cuando el componente se monta.
-     Por eso el array de dependencias va vacío: [].
+     Las categorías: si ya están en el store no se vuelven a pedir. Si
+     fallan, el catálogo igual funciona; simplemente no se ven los chips.
      ------------------------------------------------------------------ */
   useEffect(() => {
-    obtenerCategorias()
-      .then((pagina) => setCategorias(pagina.content ?? []))
-      .catch(() => {
-        // Si fallan las categorías el catálogo igual funciona: simplemente no
-        // se ven los chips. No vale la pena romper toda la pantalla por eso.
-        setCategorias([]);
-      });
-  }, []);
+    dispatch(cargarCategorias());
+  }, [dispatch]);
 
   /* ------------------------------------------------------------------
-     Los productos se vuelven a pedir cada vez que cambia algún filtro o la
-     página. Eso es lo que dice el array de dependencias.
+     Los productos se vuelven a pedir cada vez que cambia algún filtro, el
+     orden o la página. Eso es lo que dice el array de dependencias.
 
-     El flag "cancelado" evita un problema clásico: si el usuario cambia el
-     filtro dos veces rápido, podrían volver las dos respuestas y la primera
-     (más lenta) pisar a la segunda. Con esto, cuando el efecto se vuelve a
-     ejecutar, la respuesta vieja se descarta.
+     dispatch devuelve la promesa del thunk, y esa promesa tiene abort().
+     La limpieza del efecto la cancela: si el usuario cambia el filtro dos
+     veces rápido, el pedido viejo se descarta y su respuesta nunca pisa a
+     la nueva (el slice ignora los pedidos cancelados).
      ------------------------------------------------------------------ */
   useEffect(() => {
-    let cancelado = false;
-
-    setCargando(true);
-    setError('');
-
-    obtenerProductos({
-      ...filtros,
-      categoryId: categoriaId,
-      sort: orden,
-      page: pagina,
-      size: POR_PAGINA,
-    })
-      .then((respuesta) => {
-        if (cancelado) return;
-
-        // El backend devuelve un Page de Spring: los productos vienen adentro
-        // de "content", no en la raíz de la respuesta.
-        setProductos(respuesta.content ?? []);
-        setTotalPaginas(respuesta.totalPages ?? 0);
-        setTotalProductos(respuesta.totalElements ?? 0);
-      })
-      .catch((e) => {
-        if (cancelado) return;
-        setError(e.message);
-        setProductos([]);
-        setTotalProductos(null);
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [filtros, categoriaId, orden, pagina]);
+    const pedido = dispatch(
+      cargarProductos({
+        ...filtros,
+        categoryId: categoriaId,
+        sort: orden,
+        page: pagina,
+        size: POR_PAGINA,
+      }),
+    );
+    return () => pedido.abort();
+  }, [dispatch, filtros, categoriaId, orden, pagina]);
 
   /** Al cambiar cualquier filtro volvemos a la primera página. */
   function aplicarFiltros(filtrosNuevos) {
@@ -166,13 +149,13 @@ function Catalogo({ usuario, alAgregar }) {
   }
 
   /**
-   * Agregar al carrito. La función que hace el trabajo vive en App (porque
-   * tiene que actualizar el contador del navbar); acá solo marcamos qué botón
-   * está ocupado mientras va y vuelve la request.
+   * Agregar al carrito. El trabajo lo hace el hook useAgregarAlCarrito (que
+   * despacha el thunk del carritoSlice); acá solo marcamos qué botón está
+   * ocupado mientras va y vuelve la request.
    */
   async function agregar(producto) {
     setAgregandoId(producto.id);
-    await alAgregar(producto);
+    await agregarAlCarrito(producto);
     setAgregandoId(null);
   }
 
@@ -273,7 +256,9 @@ function Catalogo({ usuario, alAgregar }) {
       </div>
 
       {/* Los tres estados posibles: cargando, sin resultados, o la lista */}
-      {cargando ? (
+      {/* Antes del primer pedido (lista todavía sin datos) también mostramos
+          las tarjetas de carga, así no aparece un "no hay resultados" falso. */}
+      {cargando || (totalProductos == null && !error) ? (
         <div className={`grilla-productos ${vista === 'lista' ? 'en-lista' : ''}`} aria-busy="true">
           <span className="solo-lector">Buscando juegos...</span>
           {Array.from({ length: ESQUELETOS }, (_, i) => (
