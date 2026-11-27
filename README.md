@@ -1,7 +1,12 @@
 # Mesa Llena — frontend
 
-Interfaz de usuario del e-commerce de juegos de mesa. Segunda entrega del TPO de
-Aplicaciones Interactivas (UADE, 2º cuatrimestre 2026).
+Interfaz de usuario del e-commerce de juegos de mesa. **Segunda entrega
+(recuperatorio)** del TPO de Aplicaciones Interactivas (UADE, 2º cuatrimestre 2026).
+
+> Este repositorio tiene las dos versiones en ramas separadas:
+> - `entrega-2`: esta, la segunda entrega (estado con `useState` y props, `fetch`),
+>   con el nuevo diseño del catálogo y el pago simulado.
+> - `entrega-3`: la tercera, con el estado global en Redux Toolkit y axios.
 
 Todo lo que se ve acá está conectado al backend real. No hay datos mockeados:
 cada pantalla pide la información a la API y muestra lo que el backend responde.
