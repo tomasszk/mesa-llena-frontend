@@ -77,6 +77,14 @@ h1, h2, h3, h4 {
   letter-spacing: -.01em;
 }
 
+/* Los títulos grandes usan la misma tipografía con serifa de la portada, así
+   todas las pantallas se sienten parte de la misma tienda. */
+h1, h2 {
+  font-family: var(--fuente-titulos);
+  font-weight: 700;
+  letter-spacing: -.005em;
+}
+
 h1 { font-size: 2rem; }
 h2 { font-size: 1.5rem; }
 h3 { font-size: 1.15rem; }
@@ -120,6 +128,19 @@ ul { margin: 0; padding: 0; list-style: none; }
   margin-bottom: 1.5rem;
 }
 
+.encabezado-pagina h1 { font-size: 2.3rem; margin-bottom: .35rem; }
+
+/* La rayita dorada debajo del título, igual que la del sello de la portada */
+.encabezado-pagina h1::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 4px;
+  margin-top: .5rem;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--amarillo), var(--coral));
+}
+
 .encabezado-pagina p { color: var(--gris-texto); margin: 0; }
 
 .encabezado-acciones { display: flex; flex-wrap: wrap; gap: .6rem; }
@@ -141,18 +162,23 @@ ul { margin: 0; padding: 0; list-style: none; }
   gap: .5rem;
   padding: .7rem 1.25rem;
   border: 2px solid transparent;
-  border-radius: var(--radio-chico);
-  background: var(--azul);
+  border-radius: 10px;
+  background: var(--petroleo);
   color: var(--blanco);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
   text-align: center;
-  transition: background .15s, border-color .15s, color .15s, transform .08s;
+  transition: background .15s, border-color .15s, color .15s, transform .15s, box-shadow .15s;
 }
 
-.boton:hover:not(:disabled) { background: var(--azul-claro); }
-.boton:active:not(:disabled) { transform: translateY(1px); }
+.boton:hover:not(:disabled) {
+  background: var(--petroleo-claro);
+  color: var(--blanco);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(14, 79, 88, .22);
+}
+.boton:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
 
 .boton:disabled {
   background: var(--gris-suave);
@@ -163,8 +189,11 @@ ul { margin: 0; padding: 0; list-style: none; }
 .boton-secundario { background: var(--turquesa); }
 .boton-secundario:hover:not(:disabled) { background: var(--turquesa-oscuro); }
 
-.boton-coral { background: var(--coral); }
-.boton-coral:hover:not(:disabled) { background: var(--coral-oscuro); }
+.boton-coral { background: linear-gradient(135deg, var(--coral), #FF8A5C); }
+.boton-coral:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--coral-oscuro), var(--coral));
+  box-shadow: 0 8px 20px rgba(249, 115, 79, .35);
+}
 
 .boton-borde {
   background: transparent;
@@ -173,7 +202,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .boton-borde:hover:not(:disabled) {
   background: var(--blanco);
-  border-color: var(--azul);
+  border-color: var(--petroleo);
+  color: var(--petroleo);
+  box-shadow: var(--sombra);
 }
 
 .boton-peligro {
@@ -184,6 +215,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .boton-peligro:hover:not(:disabled) {
   background: var(--error-suave);
   border-color: var(--error);
+  color: var(--error);
+  box-shadow: none;
 }
 
 .boton-texto {
@@ -228,16 +261,19 @@ select, textarea {
   width: 100%;
   padding: .6rem .75rem;
   border: 2px solid var(--gris-suave);
-  border-radius: var(--radio-chico);
+  border-radius: 10px;
   background: var(--blanco);
   color: var(--azul);
   font: inherit;
-  transition: border-color .15s;
+  transition: border-color .15s, box-shadow .15s;
 }
+
+input:hover, select:hover, textarea:hover { border-color: #D3D7DE; }
 
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--turquesa);
+  box-shadow: 0 0 0 4px rgba(20, 184, 166, .15);
 }
 
 input[type="file"] { padding: .45rem; cursor: pointer; }
@@ -271,8 +307,8 @@ textarea { resize: vertical; min-height: 96px; }
 
 .panel {
   background: var(--blanco);
-  border: 1px solid var(--gris-suave);
-  border-radius: var(--radio);
+  border: 1px solid rgba(15, 39, 71, .05);
+  border-radius: 18px;
   box-shadow: var(--sombra);
   padding: 1.5rem;
 }
@@ -309,11 +345,17 @@ textarea { resize: vertical; min-height: 96px; }
   display: flex;
   align-items: flex-start;
   gap: .6rem;
-  padding: .8rem 1rem;
+  padding: .85rem 1.1rem;
   border: 1px solid;
-  border-radius: var(--radio-chico);
+  border-radius: 12px;
   margin-bottom: 1rem;
   font-size: .925rem;
+  animation: aviso-entra .3s ease-out;
+}
+
+@keyframes aviso-entra {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .aviso-error { background: var(--error-suave); border-color: var(--error-borde); color: #991B1B; }
@@ -349,7 +391,7 @@ textarea { resize: vertical; min-height: 96px; }
   width: 34px;
   height: 34px;
   border: 3px solid var(--gris-suave);
-  border-top-color: var(--turquesa);
+  border-top-color: var(--petroleo);
   border-radius: 50%;
   animation: girar .7s linear infinite;
 }
@@ -362,8 +404,27 @@ textarea { resize: vertical; min-height: 96px; }
   color: var(--gris-texto);
 }
 
-.vacio-icono { font-size: 2.5rem; margin-bottom: .5rem; }
-.vacio h3 { color: var(--azul); }
+/* El ícono va en un círculo que flota despacio, para que la pantalla vacía
+   no se sienta muerta. */
+.vacio-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--turquesa-suave), var(--amarillo-suave));
+  font-size: 2.6rem;
+  animation: flotar-vacio 3.2s ease-in-out infinite;
+}
+
+@keyframes flotar-vacio {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.vacio h3 { color: var(--azul); font-size: 1.3rem; }
 
 /* ==========================================================================
    Tablas (paneles de administración)
@@ -379,7 +440,8 @@ table {
 
 thead th {
   text-align: left;
-  padding: .7rem .75rem;
+  padding: .75rem .75rem;
+  background: var(--offwhite);
   border-bottom: 2px solid var(--gris-suave);
   font-size: .775rem;
   text-transform: uppercase;
@@ -388,14 +450,18 @@ thead th {
   white-space: nowrap;
 }
 
+thead th:first-child { border-top-left-radius: 10px; }
+thead th:last-child { border-top-right-radius: 10px; }
+
 tbody td {
-  padding: .7rem .75rem;
+  padding: .75rem .75rem;
   border-bottom: 1px solid var(--gris-suave);
   vertical-align: middle;
 }
 
+tbody tr { transition: background .15s; }
 tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover { background: var(--offwhite); }
+tbody tr:hover { background: rgba(230, 250, 247, .55); }
 
 .celda-acciones {
   display: flex;

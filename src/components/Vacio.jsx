@@ -2,8 +2,8 @@
    Vacio: qué mostrar cuando no hay nada que mostrar
    --------------------------------------------------------------------------
    Una búsqueda sin resultados, un carrito sin productos o un historial sin
-   compras no son errores. Son estados normales, y conviene que digan que pasa
-   y que puede hacer el usuario, en vez de dejar la pantalla en blanco.
+   compras no son errores. Son estados normales, y conviene que digan qué pasa
+   y qué puede hacer el usuario, en vez de dejar la pantalla en blanco.
    ========================================================================== */
 
 function Vacio({ icono = '\u{1F4E6}', titulo, children, accion }) {

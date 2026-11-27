@@ -141,7 +141,7 @@
   border-radius: 999px;
 }
 
-.navbar-sesion .boton:not(.boton-borde):hover { background: var(--blanco); }
+.navbar-sesion .boton:not(.boton-borde):hover { background: var(--blanco); color: var(--azul); }
 
 .navbar-hamburguesa {
   display: none;
@@ -2045,4 +2045,197 @@ legend.filtros-titulo { float: left; width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .tarjeta-visual-interior { transition: none; }
   .pago-rechazado { animation: none; }
+}
+
+/* ==========================================================================
+   Diseño unificado del resto de las pantallas
+   --------------------------------------------------------------------------
+   Lo que sigue lleva al carrito, las compras, el login y el panel de la
+   tienda el mismo lenguaje visual de la portada: tarjetas que entran
+   suavemente, botones que reaccionan al mouse y los mismos colores.
+   Todo es CSS: React solo pone las clases.
+   ========================================================================== */
+
+/* --- Las tarjetas y los encabezados entran de abajo hacia arriba --- */
+.pagina main .encabezado-pagina,
+.pagina main .panel,
+.pagina main .comprobante-exito,
+.pagina main .pasos-compra {
+  animation: subir-aparecer .5s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.pagina main .panel:nth-of-type(2) { animation-delay: .06s; }
+.pagina main .panel:nth-of-type(3) { animation-delay: .12s; }
+
+/* --- Login y registro: foto de la portada a la izquierda --- */
+.acceso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 980px;
+  margin: 1rem auto 2.5rem;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--blanco);
+  box-shadow: var(--sombra-alta);
+  animation: subir-aparecer .55s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.acceso-visual {
+  position: relative;
+  min-height: 520px;
+  background: linear-gradient(160deg, #0B2B3E, #12424F);
+  overflow: hidden;
+}
+
+.acceso-visual img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .85;
+  animation: acercar-lento 18s ease-in-out infinite alternate;
+}
+
+/* Un velo oscuro de abajo hacia arriba, para que el texto se lea bien */
+.acceso-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(11, 31, 52, .92) 0%, rgba(11, 31, 52, .2) 60%, transparent);
+}
+
+.acceso-visual-texto {
+  position: absolute;
+  left: 2rem;
+  right: 2rem;
+  bottom: 2rem;
+  z-index: 1;
+}
+
+.acceso-frase {
+  margin: .5rem 0 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--blanco);
+}
+
+.acceso-formulario {
+  display: flex;
+  align-items: center;
+  padding: 2rem 2.25rem;
+}
+
+/* Adentro del marco, el formulario ya no necesita su propia tarjeta */
+.pagina main .acceso .formulario-centrado {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.acceso .formulario-centrado h1 { font-size: 2.1rem; }
+
+@media (max-width: 820px) {
+  .acceso { grid-template-columns: 1fr; }
+  .acceso-visual { min-height: 200px; }
+  .acceso-frase { font-size: 1.4rem; }
+}
+
+/* --- Carrito: cada línea se resalta al pasar el mouse --- */
+.linea-carrito {
+  border-radius: 12px;
+  transition: background .15s;
+}
+
+.linea-carrito:hover { background: rgba(230, 250, 247, .45); }
+
+.carrito-resumen h2,
+.pago .carrito-resumen h2 { font-size: 1.45rem; }
+
+/* --- Mis compras: la tarjeta se levanta y aparece una franja de color --- */
+.orden {
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow .2s, transform .2s;
+}
+
+.orden::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  background: linear-gradient(180deg, var(--turquesa), var(--petroleo));
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform .25s ease;
+}
+
+.orden:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--sombra-alta);
+}
+
+.orden:hover::before { transform: scaleY(1); }
+
+.orden-encabezado h3 { font-family: var(--fuente-titulos); font-size: 1.25rem; }
+
+/* --- Comprobante: el tilde aparece con un "pop" --- */
+.comprobante-exito {
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #E8FBF4, #E6FAF7 60%, #FEF6E0);
+  box-shadow: var(--sombra);
+}
+
+.comprobante-icono {
+  background: linear-gradient(135deg, var(--exito), var(--turquesa));
+  box-shadow: 0 0 0 6px rgba(5, 150, 105, .12);
+  animation: tilde-pop .6s .15s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+
+@keyframes tilde-pop {
+  from { transform: scale(0) rotate(-30deg); }
+  to { transform: scale(1) rotate(0); }
+}
+
+/* --- Panel de la tienda --- */
+.lista-categorias li {
+  border-radius: 12px;
+  transition: transform .15s, border-color .15s, background .15s;
+}
+
+.lista-categorias li:hover {
+  transform: translateX(4px);
+  border-color: var(--turquesa);
+  background: var(--turquesa-suave);
+}
+
+.miniatura-tabla { transition: transform .2s; }
+tbody tr:hover .miniatura-tabla { transform: scale(1.12) rotate(-3deg); }
+
+/* --- 404 --- */
+.pagina main .panel.centrado h1 { font-size: 2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pagina main .encabezado-pagina,
+  .pagina main .panel,
+  .pagina main .comprobante-exito,
+  .pagina main .pasos-compra,
+  .acceso,
+  .acceso-visual img,
+  .comprobante-icono,
+  .vacio-icono,
+  .aviso { animation: none; }
+
+  .orden:hover,
+  .lista-categorias li:hover,
+  tbody tr:hover .miniatura-tabla { transform: none; }
 }

@@ -18,6 +18,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Logo from '../components/Logo';
+import MarcoAcceso from '../components/MarcoAcceso';
 import { iniciarSesion, limpiarErrorAuth } from '../store/authSlice';
 
 function Ingresar() {
@@ -91,55 +92,57 @@ function Ingresar() {
 
   return (
     <div className="contenedor">
-      <div className="formulario-centrado panel">
-        <div className="centrado" style={{ marginBottom: '1.5rem' }}>
-          <Logo tamanio={48} />
-          <h1 style={{ marginTop: '.75rem' }}>Ingresar</h1>
-          <p className="texto-gris sin-margen">Entrá para comprar y ver tus compras.</p>
+      <MarcoAcceso titulo="Volviste. La mesa ya está servida.">
+        <div className="formulario-centrado panel">
+          <div className="centrado" style={{ marginBottom: '1.5rem' }}>
+            <Logo tamanio={48} />
+            <h1 style={{ marginTop: '.75rem' }}>Ingresar</h1>
+            <p className="texto-gris sin-margen">Entrá para comprar y ver tus compras.</p>
+          </div>
+
+          <Aviso tipo="error">{error}</Aviso>
+
+          <form onSubmit={enviar} noValidate>
+            <div className="campo">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={datos.email}
+                onChange={alCambiar}
+                required
+              />
+            </div>
+
+            <div className="campo">
+              <label htmlFor="password">Contraseña</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={datos.password}
+                onChange={alCambiar}
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="boton boton-ancho"
+              disabled={enviando || !datos.email || !datos.password}
+            >
+              {enviando ? 'Ingresando...' : 'Ingresar'}
+            </button>
+          </form>
+
+          <p className="centrado texto-chico" style={{ marginTop: '1.25rem', marginBottom: 0 }}>
+            ¿No tenés cuenta? <Link to="/registro">Crear una cuenta</Link>
+          </p>
         </div>
-
-        <Aviso tipo="error">{error}</Aviso>
-
-        <form onSubmit={enviar} noValidate>
-          <div className="campo">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={datos.email}
-              onChange={alCambiar}
-              required
-            />
-          </div>
-
-          <div className="campo">
-            <label htmlFor="password">Contraseña</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={datos.password}
-              onChange={alCambiar}
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="boton boton-ancho"
-            disabled={enviando || !datos.email || !datos.password}
-          >
-            {enviando ? 'Ingresando...' : 'Ingresar'}
-          </button>
-        </form>
-
-        <p className="centrado texto-chico" style={{ marginTop: '1.25rem', marginBottom: 0 }}>
-          ¿No tenés cuenta? <Link to="/registro">Crear una cuenta</Link>
-        </p>
-      </div>
+      </MarcoAcceso>
     </div>
   );
 }
