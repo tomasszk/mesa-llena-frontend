@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Logo from '../components/Logo';
+import MarcoAcceso from '../components/MarcoAcceso';
 import { registrarse } from '../api/autenticacion';
 
 const CAMPOS_VACIOS = {
@@ -115,107 +116,109 @@ function Registro({ alIniciarSesion }) {
 
   return (
     <div className="contenedor">
-      <div className="formulario-centrado panel">
-        <div className="centrado" style={{ marginBottom: '1.5rem' }}>
-          <Logo tamanio={48} />
-          <h1 style={{ marginTop: '.75rem' }}>Crear cuenta</h1>
-          <p className="texto-gris sin-margen">
-            Con la cuenta podés armar tu carrito y seguir tus compras.
+      <MarcoAcceso titulo="Sumate a la mesa: armá tu carrito y seguí tus compras.">
+        <div className="formulario-centrado panel">
+          <div className="centrado" style={{ marginBottom: '1.5rem' }}>
+            <Logo tamanio={48} />
+            <h1 style={{ marginTop: '.75rem' }}>Crear cuenta</h1>
+            <p className="texto-gris sin-margen">
+              Con la cuenta podés armar tu carrito y seguir tus compras.
+            </p>
+          </div>
+
+          <Aviso tipo="error">{error}</Aviso>
+
+          <form onSubmit={enviar} noValidate>
+            <div className="fila-campos">
+              <div className={claseCampo('name')}>
+                <label htmlFor="name">Nombre</label>
+                <input id="name" name="name" type="text" value={datos.name} onChange={alCambiar} />
+                {errores.name && <p className="error-campo">{errores.name}</p>}
+              </div>
+
+              <div className={claseCampo('surname')}>
+                <label htmlFor="surname">Apellido</label>
+                <input
+                  id="surname"
+                  name="surname"
+                  type="text"
+                  value={datos.surname}
+                  onChange={alCambiar}
+                />
+                {errores.surname && <p className="error-campo">{errores.surname}</p>}
+              </div>
+            </div>
+
+            <div className={claseCampo('username')}>
+              <label htmlFor="username">Nombre de usuario</label>
+              <input
+                id="username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                value={datos.username}
+                onChange={alCambiar}
+              />
+              {errores.username && <p className="error-campo">{errores.username}</p>}
+            </div>
+
+            <div className={claseCampo('email')}>
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={datos.email}
+                onChange={alCambiar}
+              />
+              {errores.email && <p className="error-campo">{errores.email}</p>}
+            </div>
+
+            <div className="fila-campos">
+              <div className={claseCampo('password')}>
+                <label htmlFor="password">Contraseña</label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={datos.password}
+                  onChange={alCambiar}
+                />
+                {errores.password ? (
+                  <p className="error-campo">{errores.password}</p>
+                ) : (
+                  <p className="ayuda">Mínimo 6 caracteres</p>
+                )}
+              </div>
+
+              <div className={claseCampo('repetirPassword')}>
+                <label htmlFor="repetirPassword">Repetir contraseña</label>
+                <input
+                  id="repetirPassword"
+                  name="repetirPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  value={datos.repetirPassword}
+                  onChange={alCambiar}
+                />
+                {errores.repetirPassword && (
+                  <p className="error-campo">{errores.repetirPassword}</p>
+                )}
+              </div>
+            </div>
+
+            <button type="submit" className="boton boton-ancho" disabled={enviando}>
+              {enviando ? 'Creando la cuenta...' : 'Crear cuenta'}
+            </button>
+          </form>
+
+          <p className="centrado texto-chico" style={{ marginTop: '1.25rem', marginBottom: 0 }}>
+            ¿Ya tenés cuenta? <Link to="/ingresar">Ingresar</Link>
           </p>
         </div>
-
-        <Aviso tipo="error">{error}</Aviso>
-
-        <form onSubmit={enviar} noValidate>
-          <div className="fila-campos">
-            <div className={claseCampo('name')}>
-              <label htmlFor="name">Nombre</label>
-              <input id="name" name="name" type="text" value={datos.name} onChange={alCambiar} />
-              {errores.name && <p className="error-campo">{errores.name}</p>}
-            </div>
-
-            <div className={claseCampo('surname')}>
-              <label htmlFor="surname">Apellido</label>
-              <input
-                id="surname"
-                name="surname"
-                type="text"
-                value={datos.surname}
-                onChange={alCambiar}
-              />
-              {errores.surname && <p className="error-campo">{errores.surname}</p>}
-            </div>
-          </div>
-
-          <div className={claseCampo('username')}>
-            <label htmlFor="username">Nombre de usuario</label>
-            <input
-              id="username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              value={datos.username}
-              onChange={alCambiar}
-            />
-            {errores.username && <p className="error-campo">{errores.username}</p>}
-          </div>
-
-          <div className={claseCampo('email')}>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={datos.email}
-              onChange={alCambiar}
-            />
-            {errores.email && <p className="error-campo">{errores.email}</p>}
-          </div>
-
-          <div className="fila-campos">
-            <div className={claseCampo('password')}>
-              <label htmlFor="password">Contraseña</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                value={datos.password}
-                onChange={alCambiar}
-              />
-              {errores.password ? (
-                <p className="error-campo">{errores.password}</p>
-              ) : (
-                <p className="ayuda">Mínimo 6 caracteres</p>
-              )}
-            </div>
-
-            <div className={claseCampo('repetirPassword')}>
-              <label htmlFor="repetirPassword">Repetir contraseña</label>
-              <input
-                id="repetirPassword"
-                name="repetirPassword"
-                type="password"
-                autoComplete="new-password"
-                value={datos.repetirPassword}
-                onChange={alCambiar}
-              />
-              {errores.repetirPassword && (
-                <p className="error-campo">{errores.repetirPassword}</p>
-              )}
-            </div>
-          </div>
-
-          <button type="submit" className="boton boton-ancho" disabled={enviando}>
-            {enviando ? 'Creando la cuenta...' : 'Crear cuenta'}
-          </button>
-        </form>
-
-        <p className="centrado texto-chico" style={{ marginTop: '1.25rem', marginBottom: 0 }}>
-          ¿Ya tenés cuenta? <Link to="/ingresar">Ingresar</Link>
-        </p>
-      </div>
+      </MarcoAcceso>
     </div>
   );
 }

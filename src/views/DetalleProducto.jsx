@@ -378,7 +378,7 @@ function DetalleProducto({ usuario, alAgregar }) {
         {/* ================= Otros de la categoría ================= */}
         {relacionados.length > 0 && (
           <section className="relacionados">
-            <h2>Mas de {producto.categoryDescription}</h2>
+            <h2>Más de {producto.categoryDescription}</h2>
 
             <div className="grilla-chica">
               {relacionados.map((otro) => (
