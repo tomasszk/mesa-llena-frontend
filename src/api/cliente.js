@@ -19,7 +19,6 @@
    ========================================================================== */
 
 import axios from 'axios';
-import { borrarSesion, leerToken } from './sesion';
 
 // La URL del backend sale de la variable de entorno VITE_API_URL (archivo .env).
 const URL_API = import.meta.env.VITE_API_URL || 'http://localhost:4002';
@@ -36,6 +35,21 @@ export const EVENTO_SESION_EXPIRADA = 'mesallena:sesion-expirada';
 
 /** La instancia de axios que usa toda la aplicación. */
 const api = axios.create({ baseURL: URL_API });
+
+/*
+ * De dónde sale el token.
+ *
+ * El token vive en el store de Redux (authSlice), no en localStorage. Este
+ * archivo no puede importar el store directamente: se armaría un ciclo
+ * (store -> slices -> api -> store). Por eso main.jsx, que tiene el store,
+ * llama a conectarStore una vez al arrancar y nos deja una función para
+ * leer el token cuando haga falta.
+ */
+let leerToken = () => null;
+
+export function conectarStore(store) {
+  leerToken = () => store.getState().auth.usuario?.token ?? null;
+}
 
 /* --------------------------------------------------------------------------
    Interceptor de REQUEST: agrega el token.
@@ -84,9 +98,9 @@ api.interceptors.response.use(
 
     const { status, data } = error.response;
 
-    // Token vencido o inválido en un pedido que lo mandaba: se cierra la sesión.
+    // Token vencido o inválido en un pedido que lo mandaba: avisamos para
+    // que App cierre la sesión.
     if (status === 401 && error.config?.conToken) {
-      borrarSesion();
       window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
       const vencida = new Error('Tu sesión venció. Volvé a iniciar sesión para continuar.');
       vencida.status = 401;

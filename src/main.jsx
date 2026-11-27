@@ -17,8 +17,12 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { store } from './store/store';
+import { conectarStore } from './api/cliente';
 import './index.css';
 import './App.css';
+
+// El cliente HTTP lee el token del store (ver api/cliente.js).
+conectarStore(store);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

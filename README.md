@@ -83,7 +83,6 @@ src/
 │
 ├── api/              Las requests al backend (las llaman los thunks)
 │   ├── cliente.js        Instancia de axios con interceptores (token y errores)
-│   ├── sesion.js         Guarda y lee el JWT de localStorage
 │   ├── autenticacion.js  /api/v1/auth  (registro y login)
 │   ├── productos.js      /products     (catálogo y gestión)
 │   ├── categorias.js     /categories
@@ -162,9 +161,11 @@ Toda la paleta está en `:root` dentro de `index.css`.
 **Sin manipulación del DOM.** Nada de `document.getElementById` ni `innerHTML`
 para cambiar la pantalla. Todo pasa por estado de React.
 
-**El token en localStorage.** Se guarda al registrarse o loguearse y viaja en el
-header `Authorization: Bearer ...` de cada request. Sobrevive a un F5, que es
-justamente lo que no haría un estado de React.
+**El token en el store de Redux, no en localStorage.** En la segunda entrega el
+JWT se guardaba en `localStorage`; la profesora indicó que en la tercera eso está
+prohibido. Ahora vive solo en el `authSlice` y el interceptor de axios lo lee de
+ahí para mandarlo en el header `Authorization: Bearer ...`. La consecuencia es
+que al recargar la página (F5) hay que volver a iniciar sesión.
 
 **La plata la calcula el backend.** El frontend nunca suma precios: muestra el
 `total` y los `subtotal` que vienen en la respuesta. Si cada lado hiciera su
@@ -190,7 +191,7 @@ El enunciado pide el checkout "sin procesamiento de pago", así que el pago es
    las cuotas y el código de operación.
 
 El número completo y el código de seguridad no se guardan en ningún lado: ni en la
-base de datos ni en `localStorage`.
+base de datos ni en el store de Redux.
 
 | Tarjeta de prueba | Resultado |
 |---|---|

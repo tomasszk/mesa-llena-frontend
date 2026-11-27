@@ -4,9 +4,10 @@
    Cubre "Autenticación de usuarios mediante usuario y contraseña (login)".
 
    El backend responde con { access_token, role, username }. Despachamos el
-   thunk iniciarSesion del authSlice: guarda el token en localStorage y deja
-   al usuario en el store. El rol nos sirve para saber a dónde mandarlo: la
-   tienda va al panel de administración, el comprador al catálogo.
+   thunk iniciarSesion del authSlice, que deja al usuario y su token en el
+   store de Redux (no en localStorage: en la tercera entrega está prohibido).
+   El rol nos sirve para saber a dónde mandarlo: la tienda va al panel de
+   administración, el comprador al catálogo.
 
    "enviando" y "error" vienen del slice (los estados pending y rejected del
    thunk). Lo que se está escribiendo en el formulario es solo de esta

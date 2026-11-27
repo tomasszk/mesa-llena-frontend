@@ -1,49 +1,57 @@
 /* ==========================================================================
    authSlice - la sesión (entidad User: quién está logueado)
    --------------------------------------------------------------------------
-   Reemplaza al useState "usuario" que antes vivía en App y bajaba por props.
-   Ahora cualquier componente lo lee con:
+   Reemplaza al useState "usuario" que en la segunda entrega vivía en App y
+   bajaba por props. Ahora cualquier componente lo lee con:
 
        const usuario = useSelector((state) => state.auth.usuario);
 
-   El token sigue guardado en localStorage (para sobrevivir a un F5); el slice
-   arranca leyéndolo. Escribir en localStorage es un efecto secundario, así
-   que se hace en los thunks y nunca en los reducers, que tienen que ser
-   funciones puras.
+   El token JWT vive SOLO acá, en el store de Redux. En la segunda entrega lo
+   guardábamos en localStorage, pero la profesora dijo que para la tercera
+   usar localStorage está prohibido. La consecuencia: si se recarga la página
+   (F5) el store arranca de cero y hay que volver a iniciar sesión.
    ========================================================================== */
 
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as autenticacion from '../api/autenticacion';
-import { borrarSesion, guardarSesion, leerUsuario } from '../api/sesion';
+
+/**
+ * Lo que guardamos del usuario. El backend devuelve
+ * { access_token, role, username } y nos quedamos con eso mismo.
+ */
+function usuarioDesde(respuesta) {
+  return {
+    username: respuesta.username,
+    role: respuesta.role,
+    token: respuesta.access_token,
+  };
+}
 
 /* --------------------------------------------------------------------------
    Thunks asíncronos. createAsyncThunk genera solo las tres acciones del
    ciclo de la promesa: pending, fulfilled y rejected.
    -------------------------------------------------------------------------- */
 
-/** Login: guarda el token y devuelve { username, role, token }. */
-export const iniciarSesion = createAsyncThunk('auth/iniciarSesion', async (datos) => {
-  const respuesta = await autenticacion.iniciarSesion(datos);
-  guardarSesion(respuesta);
-  return leerUsuario();
-});
+/** Login: devuelve { username, role, token }. */
+export const iniciarSesion = createAsyncThunk('auth/iniciarSesion', async (datos) =>
+  usuarioDesde(await autenticacion.iniciarSesion(datos)),
+);
 
 /** Registro: el backend devuelve lo mismo que el login, así queda logueado. */
-export const registrarse = createAsyncThunk('auth/registrarse', async (datos) => {
-  const respuesta = await autenticacion.registrarse(datos);
-  guardarSesion(respuesta);
-  return leerUsuario();
-});
+export const registrarse = createAsyncThunk('auth/registrarse', async (datos) =>
+  usuarioDesde(await autenticacion.registrarse(datos)),
+);
 
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
-    usuario: leerUsuario(), // null si no hay nadie logueado
+    usuario: null, // null si no hay nadie logueado
     enviando: false,
     error: null,
   },
   reducers: {
-    // Se despacha cuando el cliente HTTP detecta que el token venció (401).
+    // Cerrar sesión: alcanza con olvidar al usuario (y con él, el token).
+    // Los otros slices escuchan esta acción para limpiar sus datos.
     sesionCerrada: (state) => {
       state.usuario = null;
     },
@@ -72,15 +80,4 @@ const authSlice = createSlice({
 });
 
 export const { sesionCerrada, limpiarErrorAuth } = authSlice.actions;
-
-/**
- * Cerrar sesión. Es un thunk "a mano" (una función que recibe dispatch): el
- * middleware thunk que trae Redux Toolkit lo permite. Primero borra el token
- * de localStorage (efecto secundario) y después despacha la acción.
- */
-export const cerrarSesion = () => (dispatch) => {
-  borrarSesion();
-  dispatch(sesionCerrada());
-};
-
 export default authSlice.reducer;

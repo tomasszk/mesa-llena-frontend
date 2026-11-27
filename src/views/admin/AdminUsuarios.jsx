@@ -108,8 +108,8 @@ function AdminUsuarios() {
 
                 <tbody>
                   {usuarios.map((cuenta) => {
-                    // Comparamos por username porque es lo que guardamos en
-                    // localStorage al loguearnos.
+                    // Comparamos por username porque es lo que tenemos de la
+                    // cuenta logueada en el store (authSlice).
                     const esMiCuenta = cuenta.username === usuario.username;
                     const esAdmin = cuenta.role === 'ADMIN';
 

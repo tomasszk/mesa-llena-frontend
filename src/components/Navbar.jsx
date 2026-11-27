@@ -21,7 +21,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Logo from './Logo';
 import Icono from './Icono';
 import { unidadesEnCarrito } from '../formato';
-import { cerrarSesion } from '../store/authSlice';
+import { sesionCerrada } from '../store/authSlice';
 import { avisar } from '../store/avisosSlice';
 
 function Navbar() {
@@ -58,7 +58,7 @@ function Navbar() {
   useEffect(() => {
     if (!saliendo || pathname !== '/') return;
 
-    dispatch(cerrarSesion());
+    dispatch(sesionCerrada());
     dispatch(avisar('info', 'Cerraste la sesión.'));
     setSaliendo(false);
   }, [saliendo, pathname, dispatch]);
