@@ -17,12 +17,25 @@ import Filtros from '../components/Filtros';
 import TarjetaProducto from '../components/TarjetaProducto';
 import Paginador from '../components/Paginador';
 import Aviso from '../components/Aviso';
-import Cargando from '../components/Cargando';
+import TarjetaEsqueleto from '../components/TarjetaEsqueleto';
 import Vacio from '../components/Vacio';
 import { obtenerProductos } from '../api/productos';
 import { obtenerCategorias } from '../api/categorias';
+import Icono from '../components/Icono';
+import fotoPortada from '../assets/portada.jpg';
 
 const POR_PAGINA = 12;
+
+// Cuántas tarjetas "fantasma" mostramos mientras carga.
+const ESQUELETOS = 8;
+
+/** Las opciones del "Ordenar por". El value es lo que entiende el backend. */
+const ORDENES = [
+  { value: '', texto: 'Más relevantes' },
+  { value: 'priceAsc', texto: 'Menor precio' },
+  { value: 'priceDesc', texto: 'Mayor precio' },
+  { value: 'nameAsc', texto: 'Nombre (A-Z)' },
+];
 
 const SIN_FILTROS = {
   search: '',
@@ -52,7 +65,12 @@ function Catalogo({ usuario, alAgregar }) {
   const categoriaId = parametros.get('categoria') ?? '';
 
   const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const [orden, setOrden] = useState('');
   const [pagina, setPagina] = useState(0);
+
+  // Cómo se muestran los resultados: en grilla o en lista. Es solo de la
+  // vista, no cambia lo que se le pide al backend.
+  const [vista, setVista] = useState('grilla');
 
   // --- Los tres estados de cualquier pedido al backend ---
   const [cargando, setCargando] = useState(true);
@@ -90,7 +108,13 @@ function Catalogo({ usuario, alAgregar }) {
     setCargando(true);
     setError('');
 
-    obtenerProductos({ ...filtros, categoryId: categoriaId, page: pagina, size: POR_PAGINA })
+    obtenerProductos({
+      ...filtros,
+      categoryId: categoriaId,
+      sort: orden,
+      page: pagina,
+      size: POR_PAGINA,
+    })
       .then((respuesta) => {
         if (cancelado) return;
 
@@ -113,11 +137,17 @@ function Catalogo({ usuario, alAgregar }) {
     return () => {
       cancelado = true;
     };
-  }, [filtros, categoriaId, pagina]);
+  }, [filtros, categoriaId, orden, pagina]);
 
   /** Al cambiar cualquier filtro volvemos a la primera página. */
   function aplicarFiltros(filtrosNuevos) {
     setFiltros(filtrosNuevos);
+    setPagina(0);
+  }
+
+  /** El orden lo resuelve el backend, así ordena todo el catálogo y no solo esta página. */
+  function cambiarOrden(evento) {
+    setOrden(evento.target.value);
     setPagina(0);
   }
 
@@ -174,14 +204,16 @@ function Catalogo({ usuario, alAgregar }) {
             Estrategia, familiares, party games y clásicos de toda la vida. Elegí el tuyo y
             armá la próxima partida.
           </p>
+          {/* Un ancla común: baja hasta los resultados sin JavaScript */}
+          <a href="#resultados" className="boton boton-secundario boton-grande portada-boton">
+            <Icono nombre="bolsa" />
+            Explorá el catálogo
+            <Icono nombre="flecha" />
+          </a>
         </div>
 
-        {/* Decoración: un dado y dos fichas, puro adorno */}
-        <div className="portada-adorno" aria-hidden="true">
-          <span className="adorno-dado">{'⚄'}</span>
-          <span className="adorno-ficha adorno-ficha-1">{'⬢'}</span>
-          <span className="adorno-ficha adorno-ficha-2">{'⬢'}</span>
-        </div>
+        {/* La foto es decorativa: alt vacío para que el lector de pantalla la saltee */}
+        <img className="portada-foto" src={fotoPortada} alt="" />
       </section>
 
       <ChipsCategorias
@@ -194,29 +226,71 @@ function Catalogo({ usuario, alAgregar }) {
 
       <Aviso tipo="error">{error}</Aviso>
 
-      {/* Cuántos resultados hay, y de qué categoría */}
-      {!cargando && totalProductos != null && (
-        <p className="resumen-resultados">
-          {totalProductos === 0
-            ? 'Ningún juego coincide con la búsqueda'
-            : `${totalProductos} ${totalProductos === 1 ? 'juego' : 'juegos'}`}
-          {nombreCategoria && <span className="texto-gris"> en {nombreCategoria}</span>}
-        </p>
-      )}
+      {/* Encabezado de los resultados: cuántos hay, el orden y la vista */}
+      <div className="resultados-encabezado" id="resultados">
+        <h2 className="resultados-titulo">
+          {cargando || totalProductos == null
+            ? 'Juegos'
+            : totalProductos === 0
+              ? 'Ningún juego coincide con la búsqueda'
+              : `${totalProductos} ${totalProductos === 1 ? 'juego encontrado' : 'juegos encontrados'}`}
+          {nombreCategoria && <span className="resultados-categoria"> en {nombreCategoria}</span>}
+        </h2>
+
+        <div className="resultados-controles">
+          <label className="ordenar">
+            Ordenar por:
+            <select value={orden} onChange={cambiarOrden}>
+              {ORDENES.map((opcion) => (
+                <option key={opcion.value} value={opcion.value}>
+                  {opcion.texto}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="selector-vista" role="group" aria-label="Cómo ver los juegos">
+            <button
+              type="button"
+              className={vista === 'grilla' ? 'activo' : ''}
+              onClick={() => setVista('grilla')}
+              aria-pressed={vista === 'grilla'}
+              aria-label="Ver en grilla"
+            >
+              <Icono nombre="grilla" />
+            </button>
+            <button
+              type="button"
+              className={vista === 'lista' ? 'activo' : ''}
+              onClick={() => setVista('lista')}
+              aria-pressed={vista === 'lista'}
+              aria-label="Ver en lista"
+            >
+              <Icono nombre="lista" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Los tres estados posibles: cargando, sin resultados, o la lista */}
       {cargando ? (
-        <Cargando texto="Buscando juegos..." />
+        <div className={`grilla-productos ${vista === 'lista' ? 'en-lista' : ''}`} aria-busy="true">
+          <span className="solo-lector">Buscando juegos...</span>
+          {Array.from({ length: ESQUELETOS }, (_, i) => (
+            <TarjetaEsqueleto key={i} />
+          ))}
+        </div>
       ) : productos.length === 0 && !error ? (
         <Vacio icono={'\u{1F50D}'} titulo="No encontramos juegos con esos filtros">
           Probá con otra categoría, ampliá el rango de precios o limpiá la búsqueda.
         </Vacio>
       ) : (
         <>
-          <div className="grilla-productos">
-            {productos.map((producto) => (
+          <div className={`grilla-productos ${vista === 'lista' ? 'en-lista' : ''}`}>
+            {productos.map((producto, indice) => (
               <TarjetaProducto
                 key={producto.id}
+                indice={indice}
                 producto={producto}
                 alAgregar={agregar}
                 motivoNoPuedeComprar={motivoNoPuedeComprar}

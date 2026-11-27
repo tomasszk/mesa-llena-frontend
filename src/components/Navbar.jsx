@@ -15,6 +15,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import Logo from './Logo';
+import Icono from './Icono';
 import { unidadesEnCarrito } from '../formato';
 
 function Navbar({ usuario, carrito, alCerrarSesion }) {
@@ -66,12 +67,22 @@ function Navbar({ usuario, carrito, alCerrarSesion }) {
 
           {esComprador && (
             <>
-              <NavLink to="/carrito" className="navbar-link" onClick={cerrarMenu}>
-                Carrito
-                {unidades > 0 && <span className="navbar-contador">{unidades}</span>}
-              </NavLink>
               <NavLink to="/mis-compras" className="navbar-link" onClick={cerrarMenu}>
                 Mis compras
+              </NavLink>
+              <NavLink
+                to="/carrito"
+                className="navbar-link navbar-carrito"
+                onClick={cerrarMenu}
+                aria-label={`Carrito, ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}`}
+              >
+                <Icono nombre="carrito" tamanio={24} />
+                <span className="navbar-carrito-texto">Carrito</span>
+                {/* La key cambia con la cantidad: React vuelve a crear el
+                    contador y la animación de "salto" se repite sola. */}
+                <span key={unidades} className="navbar-contador salta">
+                  {unidades}
+                </span>
               </NavLink>
             </>
           )}

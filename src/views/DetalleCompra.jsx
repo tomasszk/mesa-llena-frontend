@@ -9,16 +9,18 @@
    se hace el checkout, justamente para que una orden vieja no cambie de total
    si mañana cambiamos el precio del juego.
 
-   El cartel verde de "compra confirmada" aparece solo cuando venimos del
-   checkout. Eso lo sabemos por el state que nos manda la vista del carrito al
-   navegar hasta acá: si alguien entra a esta dirección más tarde, no hay state
-   y el cartel no se muestra.
+   El cartel verde de "pago aprobado" aparece solo cuando venimos del pago.
+   Eso lo sabemos por el state que nos manda la vista de Pago al navegar hasta
+   acá: si alguien entra a esta dirección más tarde, no hay state y el cartel
+   no se muestra.
    ========================================================================== */
 
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
+import Icono from '../components/Icono';
+import PasosCompra from '../components/PasosCompra';
 import { obtenerOrden } from '../api/ordenes';
 import { fechaHora, precio } from '../formato';
 
@@ -87,17 +89,21 @@ function DetalleCompra() {
       </nav>
 
       {recienComprada && (
-        <div className="comprobante-exito">
-          <div className="comprobante-icono" aria-hidden="true">
-            {'✓'}
+        <>
+          <PasosCompra actual={3} />
+
+          <div className="comprobante-exito">
+            <div className="comprobante-icono" aria-hidden="true">
+              {'✓'}
+            </div>
+            <div>
+              <h2 className="sin-margen">¡Pago aprobado! Tu compra está confirmada</h2>
+              <p className="sin-margen">
+                Ya descontamos el stock de cada juego y te guardamos la compra en tu historial.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="sin-margen">Listo, tu compra está confirmada</h2>
-            <p className="sin-margen">
-              Ya descontamos el stock de cada juego y te guardamos la compra en tu historial.
-            </p>
-          </div>
-        </div>
+        </>
       )}
 
       <div className="encabezado-pagina">
@@ -179,6 +185,48 @@ function DetalleCompra() {
           <strong>{precio(orden.total)}</strong>
         </div>
       </div>
+
+      {/* Datos del pago. Las compras que se hicieron antes de que existiera
+          el pago simulado no los tienen, y en ese caso no se muestra nada. */}
+      {orden.cardLast4 && (
+        <div className="panel comprobante-pago">
+          <h2 className="pago-titulo">
+            <Icono nombre="tarjeta" />
+            Pago
+          </h2>
+
+          <dl className="datos-pago">
+            <div>
+              <dt>Medio de pago</dt>
+              <dd>{orden.paymentMethod === 'DEBIT_CARD' ? 'Tarjeta de débito' : 'Tarjeta de crédito'}</dd>
+            </div>
+            <div>
+              <dt>Tarjeta</dt>
+              <dd>
+                {orden.cardBrand === 'TARJETA' ? 'Tarjeta' : orden.cardBrand} terminada en{' '}
+                {orden.cardLast4}
+              </dd>
+            </div>
+            <div>
+              <dt>Cuotas</dt>
+              <dd>
+                {orden.installments > 1
+                  ? `${orden.installments} cuotas sin interés de ${precio(orden.installmentAmount)}`
+                  : `1 pago de ${precio(orden.total)}`}
+              </dd>
+            </div>
+            <div>
+              <dt>Código de operación</dt>
+              <dd className="codigo-operacion">{orden.paymentCode}</dd>
+            </div>
+          </dl>
+
+          <p className="pago-simulado sin-margen">
+            <Icono nombre="candado" tamanio={16} />
+            Pago simulado: no se realizó ningún cobro real.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

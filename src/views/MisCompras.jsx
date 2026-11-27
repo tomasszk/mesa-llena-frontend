@@ -99,6 +99,14 @@ function MisCompras() {
                       <p className="texto-chico texto-gris sin-margen">
                         {fechaHora(orden.date)} &middot; {unidades}{' '}
                         {unidades === 1 ? 'unidad' : 'unidades'}
+                        {/* Las compras anteriores al pago no tienen tarjeta */}
+                        {orden.cardLast4 && (
+                          <>
+                            {' '}
+                            &middot; {orden.cardBrand === 'TARJETA' ? 'Tarjeta' : orden.cardBrand}{' '}
+                            terminada en {orden.cardLast4}
+                          </>
+                        )}
                       </p>
 
                       <ul className="orden-productos">
@@ -112,7 +120,7 @@ function MisCompras() {
                           </li>
                         ))}
                         {orden.items.length > 3 && (
-                          <li className="texto-gris">y {orden.items.length - 3} mas</li>
+                          <li className="texto-gris">y {orden.items.length - 3} más</li>
                         )}
                       </ul>
                     </div>

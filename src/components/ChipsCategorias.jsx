@@ -12,12 +12,14 @@
    al padre cuando cambia.
    ========================================================================== */
 
-/** Un icono para cada categoría, para que se distingan de un vistazo. */
+import Icono from './Icono';
+
+/** El ícono de cada categoría, para que se distingan de un vistazo. */
 const ICONOS = {
-  Estrategia: '♟',        // peón de ajedrez
-  Familiar: '\u{1F46A}',       // familia
-  Cartas: '\u{1F0CF}',         // comodín
-  'Party games': '\u{1F389}',  // fiesta
+  Estrategia: 'estrategia',
+  Familiar: 'familiar',
+  Cartas: 'cartas',
+  'Party games': 'party',
 };
 
 function ChipsCategorias({ categorias, elegida, alElegir }) {
@@ -31,6 +33,7 @@ function ChipsCategorias({ categorias, elegida, alElegir }) {
         className={`chip ${elegida === '' ? 'activo' : ''}`}
         onClick={() => alElegir('')}
       >
+        <Icono nombre="grilla" />
         Todos los juegos
       </button>
 
@@ -44,9 +47,8 @@ function ChipsCategorias({ categorias, elegida, alElegir }) {
             className={`chip ${elegida === id ? 'activo' : ''}`}
             onClick={() => alElegir(id)}
           >
-            {ICONOS[categoria.description] && (
-              <span aria-hidden="true">{ICONOS[categoria.description]}</span>
-            )}
+            {/* Si se crea una categoría nueva, va con el dado genérico */}
+            <Icono nombre={ICONOS[categoria.description] ?? 'dado'} />
             {categoria.description}
           </button>
         );

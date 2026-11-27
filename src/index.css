@@ -32,6 +32,11 @@
   --coral-suave: #FEF0EB;
   --amarillo-suave: #FEF6E0;
 
+  /* Verde petróleo: el punto medio entre el azul y el turquesa. Es el color
+     de los botones de acción del catálogo. */
+  --petroleo: #0E4F58;
+  --petroleo-claro: #13646F;
+
   /* --- Colores semánticos (avisos al usuario) --- */
   --error: #DC2626;
   --error-suave: #FEF2F2;
@@ -47,6 +52,9 @@
   --sombra-alta: 0 4px 8px rgba(15, 39, 71, .08), 0 12px 32px rgba(15, 39, 71, .12);
   --ancho-maximo: 1180px;
   --alto-navbar: 68px;
+
+  /* --- Tipografías --- */
+  --fuente-titulos: "Fraunces", Georgia, "Times New Roman", serif;
 }
 
 /* --- Reset mínimo --- */

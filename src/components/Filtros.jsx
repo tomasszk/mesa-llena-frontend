@@ -17,6 +17,7 @@
    ========================================================================== */
 
 import { useState } from 'react';
+import Icono from './Icono';
 
 const FILTROS_VACIOS = {
   search: '',
@@ -64,46 +65,75 @@ function Filtros({ alAplicar, cargando }) {
 
   return (
     <form className="filtros panel" onSubmit={buscar}>
-      <div className="filtros-grilla">
-        <div className="campo filtro-busqueda">
-          <label htmlFor="search">Buscar un juego</label>
+      {/* Bloque 1: búsqueda por texto */}
+      <div className="filtros-bloque filtro-busqueda">
+        <label htmlFor="search" className="filtros-titulo">
+          <Icono nombre="buscar" />
+          Buscá tu juego
+        </label>
+        <div className="campo-con-icono">
+          <Icono nombre="buscar" tamanio={17} />
           <input
             id="search"
             name="search"
             type="search"
-            placeholder="Nombre o descripción"
+            placeholder="Nombre o descripción (ej. Catan, cartas, estrategia...)"
             value={borrador.search}
             onChange={alCambiar}
           />
         </div>
+      </div>
 
-        <div className="campo">
-          <label htmlFor="minPrice">Precio desde</label>
+      {/* Bloque 2: rango de precios */}
+      <fieldset className="filtros-bloque filtros-precio">
+        <legend className="filtros-titulo">
+          <Icono nombre="precio" />
+          Precio
+        </legend>
+        <div className="filtros-precio-campos">
+          <label className="campo-flotante">
+            <span>Desde</span>
+            <input
+              name="minPrice"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="$ 0"
+              value={borrador.minPrice}
+              onChange={alCambiar}
+            />
+          </label>
+          <label className="campo-flotante">
+            <span>Hasta</span>
+            <input
+              name="maxPrice"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Sin límite"
+              value={borrador.maxPrice}
+              onChange={alCambiar}
+            />
+          </label>
+        </div>
+      </fieldset>
+
+      {/* Bloque 3: disponibilidad y botones */}
+      <div className="filtros-bloque filtros-acciones">
+        {/* Es un checkbox común con otro aspecto: sigue siendo un input
+            controlado por el estado, no lo dibujamos tocando el DOM. */}
+        <label className="interruptor">
+          <Icono nombre="caja" />
+          Solo con stock
           <input
-            id="minPrice"
-            name="minPrice"
-            type="number"
-            min="0"
-            step="0.01"
-            placeholder="0"
-            value={borrador.minPrice}
+            name="onlyAvailable"
+            type="checkbox"
+            role="switch"
+            checked={borrador.onlyAvailable}
             onChange={alCambiar}
           />
-        </div>
-
-        <div className="campo">
-          <label htmlFor="maxPrice">Precio hasta</label>
-          <input
-            id="maxPrice"
-            name="maxPrice"
-            type="number"
-            min="0"
-            step="0.01"
-            placeholder="Sin límite"
-            value={borrador.maxPrice}
-            onChange={alCambiar}
-          />
-        </div>
+          <span className="interruptor-pista" aria-hidden="true" />
+        </label>
 
         <div className="filtros-botones">
           {hayFiltros && (
@@ -111,21 +141,12 @@ function Filtros({ alAplicar, cargando }) {
               Limpiar
             </button>
           )}
-          <button type="submit" className="boton" disabled={cargando}>
+          <button type="submit" className="boton boton-grande" disabled={cargando}>
+            <Icono nombre="buscar" />
             {cargando ? 'Buscando...' : 'Buscar'}
           </button>
         </div>
       </div>
-
-      <label className="checkbox">
-        <input
-          name="onlyAvailable"
-          type="checkbox"
-          checked={borrador.onlyAvailable}
-          onChange={alCambiar}
-        />
-        Mostrar solo los que tienen stock
-      </label>
     </form>
   );
 }

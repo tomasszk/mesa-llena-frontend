@@ -8,7 +8,7 @@
      toda la tarjeta es un Link al detalle.
    - "En caso de que el producto no tenga stock, deberá estar indicado y no se
      podrá agregarlo al carrito": si available es false mostramos la cinta de
-     AGOTADO y el botón queda deshabilitado.
+     AGOTADO, el aviso "Sin stock" y el botón queda deshabilitado.
 
    Es un componente "tonto": no pide datos ni decide nada. Recibe todo por
    props y avisa para arriba cuando el usuario toca el botón. Eso es el flujo
@@ -16,9 +16,10 @@
    ========================================================================== */
 
 import { Link } from 'react-router-dom';
+import Icono from './Icono';
 import { precio, primeraImagen } from '../formato';
 
-function TarjetaProducto({ producto, alAgregar, motivoNoPuedeComprar, agregando }) {
+function TarjetaProducto({ producto, alAgregar, motivoNoPuedeComprar, agregando, indice = 0 }) {
   const imagen = primeraImagen(producto);
   const tieneDescuento = producto.discount > 0;
   const agotado = !producto.available;
@@ -32,7 +33,12 @@ function TarjetaProducto({ producto, alAgregar, motivoNoPuedeComprar, agregando 
   }
 
   return (
-    <article className={`tarjeta-producto ${agotado ? 'agotado' : ''}`}>
+    // --indice escalona la animación de entrada: cada tarjeta aparece un poco
+    // después que la anterior, como si se fueran repartiendo cartas.
+    <article
+      className={`tarjeta-producto entrada ${agotado ? 'agotado' : ''}`}
+      style={{ '--indice': indice }}
+    >
       <Link to={`/productos/${producto.id}`} className="tarjeta-producto-link">
         <div className="tarjeta-producto-imagen">
           {imagen ? (
@@ -46,23 +52,36 @@ function TarjetaProducto({ producto, alAgregar, motivoNoPuedeComprar, agregando 
             </div>
           )}
 
-          {/* Las etiquetas van sobre la tapa y no abajo con el precio: así el
-              bloque de texto mide lo mismo en todas las tarjetas y los precios
-              quedan alineados entre sí a lo largo de la grilla. */}
+          {/* Sobre la tapa va UNA sola etiqueta, la más importante para el
+              que compra: agotado, después la oferta, después si quedan pocos.
+              Si no hay nada que avisar, mostramos la categoría. */}
           <div className="tarjeta-producto-etiquetas">
-            {tieneDescuento && !agotado && (
+            {agotado ? (
+              <span className="etiqueta etiqueta-agotado">Agotado</span>
+            ) : tieneDescuento ? (
               <span className="etiqueta etiqueta-oferta">-{producto.discount}%</span>
-            )}
-            {agotado && <span className="etiqueta etiqueta-agotado">Agotado</span>}
-            {!agotado && producto.stock <= 5 && (
-              <span className="etiqueta etiqueta-poco">Quedan {producto.stock}</span>
+            ) : producto.stock <= 5 ? (
+              <span className="etiqueta etiqueta-poco">¡Quedan {producto.stock}!</span>
+            ) : (
+              <span className="etiqueta etiqueta-categoria">{producto.categoryDescription}</span>
             )}
           </div>
         </div>
 
         <div className="tarjeta-producto-datos">
-          <span className="etiqueta etiqueta-categoria">{producto.categoryDescription}</span>
-          <h3 className="tarjeta-producto-nombre">{producto.name}</h3>
+          <span className="etiqueta etiqueta-categoria etiqueta-mini">
+            {producto.categoryDescription}
+          </span>
+
+          <div className="tarjeta-producto-titulo">
+            <h3 className="tarjeta-producto-nombre">{producto.name}</h3>
+            {/* "En caso de que el producto no tenga stock, deberá estar
+                indicado": lo decimos con texto y no solo con el color. */}
+            <span className={`estado-stock ${agotado ? 'sin-stock' : ''}`}>
+              <Icono nombre={agotado ? 'cruz' : 'check'} tamanio={13} grosor={2.4} />
+              {agotado ? 'Sin stock' : 'En stock'}
+            </span>
+          </div>
 
           <div className="tarjeta-producto-precio">
             <strong>{precio(producto.finalPrice)}</strong>
@@ -76,18 +95,19 @@ function TarjetaProducto({ producto, alAgregar, motivoNoPuedeComprar, agregando 
       <div className="tarjeta-producto-accion">
         <button
           type="button"
-          className="boton boton-secundario boton-ancho"
+          className={`boton boton-ancho ${agregando ? 'agregando' : ''}`}
           onClick={agregar}
           disabled={agotado || agregando}
         >
-          {agotado ? 'Sin stock' : agregando ? 'Agregando...' : 'Agregar al carrito'}
+          <Icono nombre="carrito" />
+          {agregando ? 'Agregando...' : 'Agregar al carrito'}
         </button>
 
         {/* Al visitante sin cuenta no le escondemos el botón: lo dejamos tocar
             y el padre lo manda al login. Es menos frustrante que no entender
             por qué no puede comprar. El motivo lo decide el padre, porque no
             es el mismo para un visitante que para la cuenta de la tienda. */}
-        {motivoNoPuedeComprar && !agotado && (
+        {motivoNoPuedeComprar && (
           <p className="texto-chico texto-gris sin-margen centrado" style={{ marginTop: '.4rem' }}>
             {motivoNoPuedeComprar}
           </p>

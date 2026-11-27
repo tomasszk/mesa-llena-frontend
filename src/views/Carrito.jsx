@@ -1,14 +1,12 @@
 /* ==========================================================================
-   Carrito y checkout
+   Carrito (primer paso de la compra)
    --------------------------------------------------------------------------
    Cubre del enunciado:
    - "Gestión del carrito de compras, con la posibilidad de agregar, eliminar o
      modificar productos".
    - "Realizar el checkout del carrito con el correspondiente cálculo
-     automático del total de la compra".
-   - "Una vez realizado el checkout (sin procesamiento de pago), se descontará
-     el stock de dicho producto. Se deberá validar si cuenta con el stock
-     correspondiente".
+     automático del total de la compra": el total se ve acá, y el checkout
+     en sí se hace en el paso siguiente, la vista de Pago (Pagar.jsx).
 
    Una decisión importante: el total NO se calcula en el frontend. Lo calcula
    el backend y nosotros mostramos lo que nos manda. Si cada lado hiciera su
@@ -19,19 +17,15 @@
    pantalla sin pedir los datos otra vez.
    ========================================================================== */
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Aviso from '../components/Aviso';
 import Cargando from '../components/Cargando';
+import Icono from '../components/Icono';
 import LineaCarrito from '../components/LineaCarrito';
+import PasosCompra from '../components/PasosCompra';
 import Vacio from '../components/Vacio';
-import {
-  actualizarCantidad,
-  obtenerCarrito,
-  quitarDelCarrito,
-  vaciarCarrito,
-} from '../api/carrito';
-import { hacerCheckout } from '../api/ordenes';
+import { actualizarCantidad, quitarDelCarrito, vaciarCarrito } from '../api/carrito';
 import { precio } from '../formato';
 
 /**
@@ -41,20 +35,15 @@ import { precio } from '../formato';
  */
 function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
   // Error propio de las operaciones que se hacen desde esta pantalla (cambiar
-  // una cantidad, quitar, vaciar, comprar). Arranca con el que pueda traer la
-  // carga inicial, si es que falló.
+  // una cantidad, quitar, vaciar). Arranca con el que pueda traer la carga
+  // inicial, si es que falló.
   const [error, setError] = useState(errorInicial || '');
 
   // "ocupado" bloquea los botones mientras hay una operación en curso, para
   // que el usuario no dispare dos cambios encima del mismo item.
   const [ocupado, setOcupado] = useState(false);
-  const [procesandoCompra, setProcesandoCompra] = useState(false);
 
   const navegar = useNavigate();
-
-  const recargar = useCallback(async () => {
-    setCarrito(await obtenerCarrito());
-  }, [setCarrito]);
 
   /** Cambia la cantidad de una línea. */
   async function cambiarCantidad(item, cantidadNueva) {
@@ -110,38 +99,6 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
     }
   }
 
-  /**
-   * Checkout.
-   *
-   * No le mandamos nada al backend: el carrito y el usuario los saca del token.
-   * Del otro lado todo pasa en una sola transacción, así que o se hace la
-   * compra entera o no se hace nada.
-   *
-   * Si falla por stock (porque entre que armó el carrito y aprieta el botón
-   * otra persona se llevó las últimas unidades), recargamos el carrito: así el
-   * usuario ve el stock actualizado y puede ajustar la cantidad.
-   */
-  async function comprar() {
-    setProcesandoCompra(true);
-    setError('');
-
-    try {
-      const orden = await hacerCheckout();
-
-      // El carrito quedó vacío del lado del backend; lo reflejamos acá.
-      setCarrito({ ...carrito, items: [], total: 0 });
-
-      // Lo llevamos al detalle de la compra. El state le avisa a esa vista
-      // que venimos de comprar, para que muestre el cartel de confirmación.
-      navegar(`/mis-compras/${orden.id}`, { state: { recienComprada: true } });
-    } catch (e) {
-      setError(e.message);
-      await recargar().catch(() => {});
-    } finally {
-      setProcesandoCompra(false);
-    }
-  }
-
   /* ---------------------------------------------------------------- */
 
   if (cargando) {
@@ -160,6 +117,8 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
 
   return (
     <div className="contenedor">
+      {items.length > 0 && <PasosCompra actual={1} />}
+
       <div className="encabezado-pagina">
         <div>
           <h1>Tu carrito</h1>
@@ -212,7 +171,7 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
                 item={item}
                 alCambiarCantidad={cambiarCantidad}
                 alQuitar={quitar}
-                ocupado={ocupado || procesandoCompra}
+                ocupado={ocupado}
               />
             ))}
           </ul>
@@ -246,18 +205,20 @@ function Carrito({ carrito, setCarrito, cargando, errorInicial, avisar }) {
               </Aviso>
             )}
 
+            {/* El checkout se hace en el paso siguiente, después de elegir
+                cómo pagar. Acá solo avanzamos a esa pantalla. */}
             <button
               type="button"
               className="boton boton-coral boton-ancho"
-              onClick={comprar}
-              disabled={ocupado || procesandoCompra || hayProblemaDeStock}
+              onClick={() => navegar('/pagar')}
+              disabled={ocupado || hayProblemaDeStock}
             >
-              {procesandoCompra ? 'Procesando la compra...' : 'Finalizar compra'}
+              Continuar al pago
+              <Icono nombre="flecha" />
             </button>
 
             <p className="texto-chico texto-gris centrado" style={{ marginTop: '.75rem' }}>
-              La compra no incluye procesamiento de pago. Al confirmar se descuenta el stock y
-              queda registrada en tus compras.
+              En el próximo paso elegís si pagás con crédito o débito, y en cuántas cuotas.
             </p>
           </aside>
         </div>

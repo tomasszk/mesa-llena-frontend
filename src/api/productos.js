@@ -25,6 +25,7 @@ export function obtenerProductos({
   maxPrice,
   onlyAvailable,
   search,
+  sort,
 } = {}) {
   const parametros = new URLSearchParams();
   parametros.set('page', page);
@@ -35,6 +36,9 @@ export function obtenerProductos({
   if (maxPrice !== '' && maxPrice != null) parametros.set('maxPrice', maxPrice);
   if (onlyAvailable) parametros.set('onlyAvailable', 'true');
   if (search && search.trim() !== '') parametros.set('search', search.trim());
+  // priceAsc, priceDesc o nameAsc. Sin sort, el backend los devuelve en el
+  // orden en que se cargaron.
+  if (sort) parametros.set('sort', sort);
 
   return get(`/products?${parametros.toString()}`);
 }

@@ -14,15 +14,14 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: var(--blanco);
-  border-bottom: 1px solid var(--gris-suave);
-  box-shadow: 0 1px 3px rgba(15, 39, 71, .05);
+  background: var(--azul);
+  box-shadow: 0 2px 10px rgba(8, 20, 38, .25);
 }
 
 .navbar-interior {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 2rem;
   min-height: var(--alto-navbar);
 }
 
@@ -37,7 +36,7 @@
 .logo-marca { flex-shrink: 0; }
 
 .logo-texto {
-  font-size: 1.25rem;
+  font-size: 1.3rem;
   font-weight: 800;
   letter-spacing: -.02em;
   color: var(--azul);
@@ -46,10 +45,14 @@
 
 .logo-texto-acento { color: var(--turquesa); }
 
+/* Sobre el fondo oscuro del navbar y del pie, el nombre va en blanco */
+.navbar .logo-texto,
+.pie .logo-texto { color: var(--blanco); }
+
 .navbar-menu {
   display: flex;
   align-items: center;
-  gap: .35rem;
+  gap: .4rem;
   flex: 1;
 }
 
@@ -57,39 +60,52 @@
   display: inline-flex;
   align-items: center;
   gap: .4rem;
-  padding: .5rem .8rem;
+  padding: .5rem .95rem;
   border-radius: var(--radio-chico);
   font-weight: 700;
-  color: var(--azul);
+  color: rgba(255, 255, 255, .86);
   white-space: nowrap;
+  transition: background .15s, color .15s;
 }
 
-.navbar-link:hover { background: var(--offwhite); color: var(--azul); }
+.navbar-link:hover { background: rgba(255, 255, 255, .08); color: var(--blanco); }
 
 /* react-router le pone la clase "active" al NavLink de la ruta actual */
 .navbar-link.active {
-  background: var(--turquesa-suave);
-  color: var(--turquesa-oscuro);
+  background: var(--turquesa-oscuro);
+  color: var(--blanco);
 }
+
+/* --- El carrito: un ícono con el contador colgado arriba a la derecha --- */
+.navbar-carrito { position: relative; padding: .45rem .7rem; }
+
+/* El texto "Carrito" solo se ve en el menú desplegable del celular */
+.navbar-carrito-texto { display: none; }
 
 .navbar-contador {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 21px;
-  height: 21px;
+  min-width: 19px;
+  height: 19px;
   padding: 0 .3rem;
   border-radius: 999px;
-  background: var(--coral);
-  color: var(--blanco);
-  font-size: .75rem;
+  background: var(--turquesa);
+  color: var(--azul);
+  font-size: .7rem;
   font-weight: 800;
+}
+
+.navbar-carrito .navbar-contador {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 .navbar-sesion {
   display: flex;
   align-items: center;
-  gap: .6rem;
+  gap: .7rem;
   margin-left: auto;
 }
 
@@ -99,17 +115,42 @@
   gap: .45rem;
   font-size: .875rem;
   font-weight: 700;
+  color: var(--blanco);
   white-space: nowrap;
 }
+
+/* Las etiquetas y los botones de la sesión, adaptados al fondo oscuro */
+.navbar .etiqueta-admin,
+.navbar .etiqueta-user { background: var(--blanco); color: var(--azul); }
+
+.navbar .boton-borde {
+  border-color: rgba(255, 255, 255, .55);
+  color: var(--blanco);
+  border-radius: 999px;
+}
+
+.navbar .boton-borde:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .1);
+  border-color: var(--blanco);
+  color: var(--blanco);
+}
+
+.navbar-sesion .boton:not(.boton-borde) {
+  background: var(--turquesa);
+  color: var(--azul);
+  border-radius: 999px;
+}
+
+.navbar-sesion .boton:not(.boton-borde):hover { background: var(--blanco); }
 
 .navbar-hamburguesa {
   display: none;
   margin-left: auto;
   padding: .4rem .6rem;
-  border: 2px solid var(--gris-suave);
+  border: 2px solid rgba(255, 255, 255, .35);
   border-radius: var(--radio-chico);
-  background: var(--blanco);
-  color: var(--azul);
+  background: transparent;
+  color: var(--blanco);
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -129,18 +170,20 @@
     align-items: stretch;
     gap: .25rem;
     padding: 1rem 1.25rem 1.25rem;
-    background: var(--blanco);
-    border-bottom: 1px solid var(--gris-suave);
+    background: var(--azul);
     box-shadow: var(--sombra-alta);
   }
 
   .navbar-menu.abierto { display: flex; }
 
+  .navbar-carrito-texto { display: inline; }
+  .navbar-carrito .navbar-contador { position: static; }
+
   .navbar-sesion {
     margin-left: 0;
     margin-top: .5rem;
     padding-top: .75rem;
-    border-top: 1px solid var(--gris-suave);
+    border-top: 1px solid rgba(255, 255, 255, .15);
     flex-wrap: wrap;
   }
 }
@@ -150,18 +193,47 @@
    ========================================================================== */
 
 .pie {
-  background: var(--blanco);
-  border-top: 1px solid var(--gris-suave);
-  padding: 2rem 0;
-  color: var(--gris-texto);
+  margin-top: 1rem;
+  padding: 2.5rem 0;
+  background:
+    radial-gradient(900px 200px at 0% 120%, rgba(20, 184, 166, .22), transparent 60%),
+    var(--azul);
+  color: rgba(255, 255, 255, .78);
 }
 
 .pie-interior {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, 1fr);
+  gap: 2rem;
+}
+
+.pie-marca p { margin: .6rem 0 0; font-size: .925rem; }
+
+.pie-columna {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
+  flex-direction: column;
+  gap: .3rem;
+  padding-left: 1.5rem;
+  border-left: 1px solid rgba(255, 255, 255, .12);
+}
+
+.pie-columna h3 {
+  margin-bottom: .35rem;
+  font-size: .95rem;
+  color: var(--blanco);
+}
+
+.pie-columna a {
+  font-size: .9rem;
+  color: rgba(255, 255, 255, .78);
+}
+
+.pie-columna a:hover { color: var(--turquesa); }
+
+@media (max-width: 760px) {
+  .pie-interior { grid-template-columns: 1fr 1fr; }
+  .pie-marca { grid-column: 1 / -1; }
+  .pie-columna { padding-left: 0; border-left: 0; }
 }
 
 /* ==========================================================================
@@ -173,83 +245,93 @@
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 2rem;
-  padding: 2.75rem 2.5rem;
+  min-height: 280px;
+  padding: 2.5rem 3rem;
   margin-bottom: 1.5rem;
-  border-radius: var(--radio);
-  background:
-    radial-gradient(1100px 380px at 86% 112%, rgba(20, 184, 166, .42), transparent 62%),
-    radial-gradient(760px 320px at 4% -18%, rgba(251, 191, 36, .2), transparent 58%),
-    linear-gradient(135deg, #0C1F3A 0%, var(--azul) 48%, #16365E 100%);
+  border-radius: 28px;
+  background: linear-gradient(120deg, #0B2B3E 0%, #0F3B4C 45%, #12424F 100%);
   color: var(--blanco);
+  box-shadow: var(--sombra-alta);
 }
 
-.portada-texto { position: relative; z-index: 1; flex: 1; }
+/* La foto ocupa la derecha y se funde con el fondo hacia la izquierda: la
+   máscara la va haciendo transparente, así el texto queda sobre el color. */
+.portada-foto {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 32%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 32%);
+  pointer-events: none;
+}
+
+.portada-texto {
+  position: relative;
+  z-index: 1;
+  max-width: 470px;
+}
 
 .portada-sello {
-  display: inline-block;
-  margin-bottom: .75rem;
-  padding: .25rem .7rem;
-  border-radius: 999px;
-  background: rgba(251, 191, 36, .16);
-  border: 1px solid rgba(251, 191, 36, .45);
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: .9rem;
   color: var(--amarillo);
-  font-size: .75rem;
+  font-size: .8rem;
   font-weight: 800;
-  letter-spacing: .09em;
+  letter-spacing: .2em;
   text-transform: uppercase;
+}
+
+/* La rayita dorada que sigue al sello */
+.portada-sello::after {
+  content: "";
+  width: 70px;
+  height: 1px;
+  background: rgba(251, 191, 36, .6);
 }
 
 .portada h1 {
   color: var(--blanco);
-  font-size: 2.6rem;
-  line-height: 1.08;
-  margin-bottom: .85rem;
+  font-family: var(--fuente-titulos);
+  font-size: 2.85rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.01em;
+  margin-bottom: .8rem;
 }
 
 .portada p {
-  margin: 0;
-  max-width: 48ch;
-  font-size: 1.05rem;
-  color: rgba(255, 255, 255, .8);
+  margin: 0 0 1.4rem;
+  max-width: 44ch;
+  font-size: 1rem;
+  color: rgba(255, 255, 255, .85);
 }
 
-/* --- Adorno: un dado grande y dos fichas, puro decorado --- */
-.portada-adorno {
-  position: relative;
-  flex-shrink: 0;
-  width: 210px;
-  height: 160px;
-  user-select: none;
+.portada-boton {
+  border-radius: 999px;
+  color: var(--blanco);
+  box-shadow: 0 6px 18px rgba(20, 184, 166, .35);
 }
 
-.adorno-dado {
-  position: absolute;
-  top: -14px;
-  right: 6px;
-  font-size: 10rem;
-  line-height: 1;
-  color: rgba(255, 255, 255, .13);
-  transform: rotate(-12deg);
-}
-
-.adorno-ficha {
-  position: absolute;
-  font-size: 3.6rem;
-  line-height: 1;
-}
-
-.adorno-ficha-1 { bottom: 4px; left: 0; color: rgba(20, 184, 166, .55); }
-.adorno-ficha-2 { top: 10px; left: 58px; color: rgba(249, 115, 79, .45); font-size: 2.6rem; }
+.portada-boton:hover { color: var(--blanco); }
 
 @media (max-width: 860px) {
-  .portada-adorno { display: none; }
+  /* En pantallas angostas la foto pasa a ser el fondo, bien oscurecida */
+  .portada-foto {
+    width: 100%;
+    opacity: .3;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 
 @media (max-width: 560px) {
-  .portada { padding: 1.75rem 1.35rem; }
-  .portada h1 { font-size: 1.85rem; }
-  .portada p { font-size: 1rem; }
+  .portada { padding: 1.75rem 1.35rem; border-radius: 20px; }
+  .portada h1 { font-size: 2rem; }
 }
 
 /* ==========================================================================
@@ -259,87 +341,241 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: .5rem;
+  gap: .75rem;
   margin-bottom: 1.25rem;
 }
 
 .chip {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
-  gap: .4rem;
-  padding: .5rem 1rem;
-  border: 2px solid var(--gris-suave);
+  justify-content: center;
+  gap: .6rem;
+  padding: .85rem 1.4rem;
+  border: 2px solid transparent;
   border-radius: 999px;
   background: var(--blanco);
   color: var(--azul);
   font: inherit;
   font-weight: 700;
-  font-size: .925rem;
+  font-size: 1rem;
+  box-shadow: var(--sombra);
   cursor: pointer;
-  transition: border-color .15s, background .15s, color .15s;
+  transition: border-color .15s, background .15s, color .15s, box-shadow .15s;
 }
 
-.chip:hover { border-color: var(--turquesa); color: var(--turquesa-oscuro); }
+.chip .icono { color: var(--coral); }
+
+.chip:hover { border-color: var(--turquesa); }
 
 .chip.activo {
-  background: var(--azul);
-  border-color: var(--azul);
+  background: var(--petroleo);
   color: var(--blanco);
+  box-shadow: 0 6px 16px rgba(14, 79, 88, .3);
 }
 
-.resumen-resultados {
-  margin: 0 0 1rem;
-  font-weight: 700;
-}
+.chip.activo .icono { color: var(--blanco); }
 
 /* ==========================================================================
    Filtros
    ========================================================================== */
 
-.filtros { margin-bottom: 1.5rem; }
-
-.filtros-grilla {
+.filtros {
   display: grid;
-  gap: 0 1rem;
-  grid-template-columns: 2.2fr 1fr 1fr auto;
-  align-items: end;
+  grid-template-columns: 1.25fr 1fr auto;
+  margin-bottom: 1.75rem;
+  padding: 1.25rem 0;
+  border: 0;
+  border-radius: 20px;
 }
 
-.filtros-grilla .campo { margin-bottom: .75rem; }
+.filtros-bloque {
+  min-width: 0;
+  margin: 0;
+  padding: 0 1.5rem;
+  border: 0;
+}
 
-.filtros-botones {
+/* Las rayitas verticales que separan los tres bloques */
+.filtros-bloque + .filtros-bloque { border-left: 1px solid var(--gris-suave); }
+
+.filtros-titulo {
   display: flex;
-  gap: .5rem;
-  margin-bottom: .75rem;
-}
-
-.checkbox {
-  display: inline-flex;
   align-items: center;
   gap: .5rem;
+  margin-bottom: .7rem;
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--azul);
+}
+
+/* El legend de un fieldset no se acomoda como un bloque común: con float y
+   ancho completo se comporta igual que los títulos de los otros bloques. */
+legend.filtros-titulo { float: left; width: 100%; }
+
+.campo-con-icono { position: relative; clear: both; }
+
+.campo-con-icono .icono {
+  position: absolute;
+  top: 50%;
+  left: .8rem;
+  transform: translateY(-50%);
+  color: var(--gris-texto);
+}
+
+.campo-con-icono input { padding-left: 2.4rem; }
+
+.filtros-precio-campos {
+  clear: both;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+
+.campo-flotante span {
+  display: block;
+  margin-bottom: .15rem;
+  font-size: .75rem;
+  font-weight: 700;
+  color: var(--gris-texto);
+}
+
+.filtros-acciones {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.filtros-botones { display: flex; gap: .5rem; }
+
+.boton-grande { padding: .85rem 1.6rem; font-size: 1.05rem; border-radius: 12px; }
+
+.filtros .boton:not(.boton-borde) { background: var(--petroleo); }
+.filtros .boton:not(.boton-borde):hover:not(:disabled) { background: var(--petroleo-claro); }
+
+/* --- El interruptor de "Solo con stock" ---
+   Es un checkbox de verdad: lo hacemos invisible y dibujamos la pista al
+   lado. Al tocar el texto o la pista, el navegador tilda el checkbox. */
+.interruptor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
   font-size: .925rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.checkbox input {
+.interruptor input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.interruptor-pista {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--gris-suave);
+  transition: background .15s;
+}
+
+.interruptor-pista::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
   width: 18px;
   height: 18px;
+  border-radius: 50%;
+  background: var(--blanco);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .15s;
+}
+
+.interruptor input:checked + .interruptor-pista { background: var(--turquesa); }
+.interruptor input:checked + .interruptor-pista::after { transform: translateX(18px); }
+.interruptor input:focus-visible + .interruptor-pista { outline: 2px solid var(--turquesa); outline-offset: 2px; }
+
+@media (max-width: 960px) {
+  .filtros { grid-template-columns: 1fr 1fr; row-gap: 1.25rem; }
+  .filtros-acciones { grid-column: 1 / -1; justify-content: space-between; }
+  .filtros-bloque + .filtros-acciones { border-left: 0; }
+}
+
+@media (max-width: 600px) {
+  .filtros { grid-template-columns: 1fr; }
+  .filtros-bloque + .filtros-bloque { border-left: 0; }
+  .filtros-acciones { flex-wrap: wrap; }
+}
+
+/* ==========================================================================
+   Encabezado de los resultados
+   ========================================================================== */
+
+.resultados-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  /* Que el ancla de la portada no quede tapada por el navbar fijo */
+  scroll-margin-top: calc(var(--alto-navbar) + 1rem);
+}
+
+.resultados-titulo {
   margin: 0;
-  accent-color: var(--turquesa);
+  font-family: var(--fuente-titulos);
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.resultados-categoria { color: var(--gris-texto); }
+
+.resultados-controles {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.ordenar {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ordenar select { width: auto; min-width: 180px; }
+
+.selector-vista {
+  display: flex;
+  gap: .25rem;
+  padding: .2rem;
+  border-radius: 10px;
+  background: var(--blanco);
+  box-shadow: var(--sombra);
+}
+
+.selector-vista button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gris-texto);
   cursor: pointer;
 }
 
-@media (max-width: 880px) {
-  .filtros-grilla { grid-template-columns: 1fr 1fr; }
-  .filtro-busqueda { grid-column: 1 / -1; }
-  .filtros-botones { grid-column: 1 / -1; }
-  .filtros-botones .boton { flex: 1; }
-}
-
-@media (max-width: 480px) {
-  .filtros-grilla { grid-template-columns: 1fr; }
-}
+.selector-vista button.activo { background: var(--petroleo); color: var(--blanco); }
 
 /* ==========================================================================
    Tarjeta de producto
@@ -349,8 +585,7 @@
   display: flex;
   flex-direction: column;
   background: var(--blanco);
-  border: 1px solid var(--gris-suave);
-  border-radius: var(--radio);
+  border-radius: 16px;
   box-shadow: var(--sombra);
   overflow: hidden;
   transition: box-shadow .18s, transform .18s;
@@ -358,10 +593,8 @@
 
 .tarjeta-producto:hover {
   box-shadow: var(--sombra-alta);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
-
-.tarjeta-producto.agotado { opacity: .78; }
 
 .tarjeta-producto-link {
   display: flex;
@@ -390,28 +623,41 @@
    contenedor es lo que hace que no se desborde. */
 .tarjeta-producto:hover .tarjeta-producto-imagen img { transform: scale(1.06); }
 
+/* Agotado: la tapa en gris, el resto de la tarjeta se lee normal */
+.tarjeta-producto.agotado .tarjeta-producto-imagen img { filter: grayscale(.85); opacity: .8; }
+
 .tarjeta-producto-etiquetas {
   position: absolute;
-  top: .6rem;
-  left: .6rem;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: .35rem;
+  top: .7rem;
+  left: .7rem;
 }
+
+.tarjeta-producto-etiquetas .etiqueta { box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.tarjeta-producto-etiquetas .etiqueta-categoria { background: var(--turquesa-suave); }
+.tarjeta-producto-etiquetas .etiqueta-agotado { background: var(--blanco); }
+
+.etiqueta-mini { padding: .12rem .5rem; font-size: .66rem; }
 
 .tarjeta-producto-datos {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: .4rem;
-  padding: .9rem 1rem .5rem;
+  gap: .35rem;
+  padding: .9rem 1rem .4rem;
   flex: 1;
+}
+
+.tarjeta-producto-titulo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
 }
 
 .tarjeta-producto-nombre {
   margin: 0;
-  font-size: 1.025rem;
+  font-size: 1.15rem;
   /* Si el nombre es muy largo lo cortamos a dos líneas, así todas las
      tarjetas de la grilla mantienen la misma altura. */
   display: -webkit-box;
@@ -420,14 +666,33 @@
   overflow: hidden;
 }
 
+.estado-stock {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  margin-top: .15rem;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  background: var(--exito-suave);
+  color: #065F46;
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-stock.sin-stock { background: var(--gris-suave); color: var(--negro-suave); }
+
 .tarjeta-producto-precio {
   display: flex;
   align-items: baseline;
-  gap: .5rem;
+  flex-wrap: wrap;
+  gap: .2rem .6rem;
   margin-top: auto;
+  padding-top: .25rem;
 }
 
-.tarjeta-producto-precio strong { font-size: 1.2rem; }
+.tarjeta-producto-precio strong { font-size: 1.35rem; }
 
 .precio-tachado {
   color: var(--gris-texto);
@@ -438,6 +703,36 @@
 .precio-tachado.grande { font-size: 1.05rem; }
 
 .tarjeta-producto-accion { padding: .5rem 1rem 1rem; }
+
+.tarjeta-producto-accion .boton {
+  background: var(--petroleo);
+  border-radius: 10px;
+}
+
+.tarjeta-producto-accion .boton:hover:not(:disabled) { background: var(--petroleo-claro); }
+.tarjeta-producto-accion .boton:disabled { background: var(--gris-suave); color: var(--gris-texto); }
+
+/* --- Vista en lista: la misma tarjeta, acostada --- */
+.grilla-productos.en-lista { grid-template-columns: 1fr; }
+
+.en-lista .tarjeta-producto { flex-direction: row; align-items: stretch; }
+.en-lista .tarjeta-producto-link { flex-direction: row; }
+.en-lista .tarjeta-producto-imagen { width: 220px; flex-shrink: 0; aspect-ratio: auto; min-height: 150px; }
+.en-lista .tarjeta-producto-datos { padding: 1.1rem 1.4rem; }
+.en-lista .tarjeta-producto-accion {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 250px;
+  padding: 1rem 1.4rem;
+}
+
+@media (max-width: 640px) {
+  .en-lista .tarjeta-producto,
+  .en-lista .tarjeta-producto-link { flex-direction: column; }
+  .en-lista .tarjeta-producto-imagen { width: 100%; aspect-ratio: 4 / 3; }
+  .en-lista .tarjeta-producto-accion { width: 100%; }
+}
 
 /* Marcador para cuando un producto no tiene foto */
 .imagen-faltante {
@@ -1220,3 +1515,534 @@
 }
 
 .orden:hover .orden-ver { text-decoration: underline; }
+
+/* ==========================================================================
+   Animaciones del catálogo
+   --------------------------------------------------------------------------
+   Todo el movimiento está hecho con CSS (transiciones y @keyframes). React
+   solo decide qué clase lleva cada elemento; nunca movemos nada tocando el
+   DOM a mano. Al final, si el usuario pidió "reducir movimiento" en su
+   sistema, se apagan todas.
+   ========================================================================== */
+
+/* Texto solo para lectores de pantalla (no se ve, pero se lee) */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes subir-aparecer {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes acercar-lento {
+  from { transform: scale(1); }
+  to { transform: scale(1.08) translateX(-1.5%); }
+}
+
+@keyframes crecer-linea {
+  from { width: 0; }
+  to { width: 70px; }
+}
+
+@keyframes brillo {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(320%) skewX(-20deg); }
+}
+
+@keyframes flotar {
+  0%, 100% { transform: translateY(0) rotate(var(--giro, 0deg)); }
+  50% { transform: translateY(-10px) rotate(var(--giro, 0deg)); }
+}
+
+@keyframes saltar {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.45); }
+  60% { transform: scale(.9); }
+  100% { transform: scale(1); }
+}
+
+@keyframes latido {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, .55); }
+  50% { box-shadow: 0 0 0 7px rgba(20, 184, 166, 0); }
+}
+
+@keyframes barrer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+/* --- Portada: el texto entra de a partes y la foto se acerca muy despacio --- */
+.portada-texto > * { animation: subir-aparecer .7s cubic-bezier(.2, .7, .2, 1) both; }
+.portada-texto > :nth-child(2) { animation-delay: .12s; }
+.portada-texto > :nth-child(3) { animation-delay: .24s; }
+.portada-texto > :nth-child(4) { animation-delay: .36s; }
+
+.portada-sello::after { animation: crecer-linea .9s .4s ease-out both; }
+
+.portada-foto { animation: acercar-lento 18s ease-in-out infinite alternate; }
+
+/* Un reflejo de luz que cruza el botón cada tanto */
+.portada-boton { position: relative; overflow: hidden; }
+
+.portada-boton::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
+  animation: brillo 3.8s 1.2s ease-in-out infinite;
+}
+
+/* La flecha del botón empuja hacia adelante al pasar el mouse */
+.portada-boton .icono:last-child { transition: transform .2s ease; }
+.portada-boton:hover .icono:last-child { transform: translateX(5px); }
+
+/* --- Chips: se levantan y el ícono se mueve al pasar el mouse --- */
+.chip { transition: border-color .15s, background .2s, color .2s, box-shadow .2s, transform .2s; }
+.chip:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
+.chip .icono { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.chip:hover .icono { transform: rotate(-12deg) scale(1.2); }
+
+/* --- Tarjetas: entran escalonadas, como cartas que se reparten --- */
+.tarjeta-producto.entrada {
+  animation: subir-aparecer .5s cubic-bezier(.2, .7, .2, 1) both;
+  animation-delay: calc(var(--indice, 0) * 60ms);
+}
+
+/* Brillo del botón de agregar y "latido" mientras viaja la request */
+.tarjeta-producto-accion .boton { position: relative; overflow: hidden; }
+
+.tarjeta-producto-accion .boton:not(:disabled)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .28), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+
+.tarjeta-producto-accion .boton:hover:not(:disabled)::before { animation: brillo .7s ease-out; }
+
+.tarjeta-producto-accion .boton .icono { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.tarjeta-producto-accion .boton:hover:not(:disabled) .icono { transform: translateX(-2px) rotate(-10deg) scale(1.15); }
+
+.boton.agregando { animation: latido 1s ease-in-out infinite; }
+
+/* Las etiquetas de oferta y "quedan pocos" laten suave para llamar la atención */
+.tarjeta-producto-etiquetas .etiqueta-oferta,
+.tarjeta-producto-etiquetas .etiqueta-poco { animation: flotar 2.6s ease-in-out infinite; }
+
+/* --- Contador del carrito: salta cada vez que cambia --- */
+.navbar-contador.salta { animation: saltar .45s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* --- Selector de vista y orden: transiciones suaves --- */
+.selector-vista button { transition: background .2s, color .2s, transform .15s; }
+.selector-vista button:hover:not(.activo) { color: var(--petroleo); transform: scale(1.08); }
+.ordenar select { transition: border-color .15s, box-shadow .15s; }
+.ordenar select:hover { box-shadow: var(--sombra); }
+
+/* --- Esqueletos mientras carga --- */
+.esqueleto { box-shadow: var(--sombra); }
+.esqueleto:hover { transform: none; box-shadow: var(--sombra); }
+
+.esqueleto-bloque {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #ECEAE4 25%, #F7F5F0 50%, #ECEAE4 75%);
+  background-size: 200% 100%;
+  animation: barrer 1.3s linear infinite;
+}
+
+.esqueleto-imagen { aspect-ratio: 4 / 3; border-radius: 0; }
+.esqueleto-datos { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; }
+.esqueleto-linea { height: 14px; }
+.esqueleto-linea.corta { width: 35%; height: 12px; }
+.esqueleto-linea.media { width: 55%; height: 20px; }
+.esqueleto-boton { height: 42px; margin-top: .4rem; border-radius: 10px; }
+
+.en-lista .esqueleto { flex-direction: row; }
+.en-lista .esqueleto-imagen { width: 220px; }
+.en-lista .esqueleto-datos { flex: 1; }
+
+/* --- Si el sistema pide menos movimiento, se apaga todo --- */
+@media (prefers-reduced-motion: reduce) {
+  .portada-texto > *,
+  .portada-sello::after,
+  .portada-foto,
+  .portada-boton::before,
+  .tarjeta-producto.entrada,
+  .tarjeta-producto-etiquetas .etiqueta,
+  .navbar-contador.salta,
+  .boton.agregando,
+  .esqueleto-bloque { animation: none; }
+
+  .chip:hover,
+  .chip:hover .icono,
+  .tarjeta-producto-accion .boton:hover .icono { transform: none; }
+}
+
+/* ==========================================================================
+   Pasos de la compra (Carrito -> Pago -> Listo)
+   ========================================================================== */
+
+.pasos-compra {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.paso {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 700;
+  color: var(--gris-texto);
+}
+
+/* La rayita que une un paso con el siguiente */
+.paso + .paso::before {
+  content: "";
+  width: 56px;
+  height: 2px;
+  margin-right: .5rem;
+  border-radius: 2px;
+  background: var(--gris-suave);
+}
+
+.paso.hecho + .paso::before,
+.paso.actual::before { background: var(--turquesa); }
+
+.paso-numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--gris-suave);
+  color: var(--gris-texto);
+  font-size: .875rem;
+}
+
+.paso.actual { color: var(--azul); }
+.paso.actual .paso-numero {
+  background: var(--petroleo);
+  color: var(--blanco);
+  box-shadow: 0 0 0 4px rgba(14, 79, 88, .15);
+}
+
+.paso.hecho { color: var(--turquesa-oscuro); }
+.paso.hecho .paso-numero { background: var(--turquesa); color: var(--blanco); }
+
+@media (max-width: 480px) {
+  .paso + .paso::before { width: 22px; }
+}
+
+/* ==========================================================================
+   Pago
+   ========================================================================== */
+
+.pago {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr 340px;
+  align-items: start;
+}
+
+.pago-formulario { padding: 1.75rem; }
+
+.pago-titulo {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .85rem;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--azul);
+}
+
+/* --- Crédito / débito: dos tarjetitas para elegir --- */
+.pago-medios {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  border: 0;
+}
+
+.pago-medios legend { grid-column: 1 / -1; float: left; width: 100%; }
+
+.pago-medio {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .9rem 1rem;
+  border: 2px solid var(--gris-suave);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+
+.pago-medio:hover { border-color: var(--turquesa); }
+
+.pago-medio.elegido {
+  border-color: var(--petroleo);
+  background: var(--turquesa-suave);
+  box-shadow: 0 4px 14px rgba(14, 79, 88, .12);
+}
+
+.pago-medio .icono { flex-shrink: 0; color: var(--petroleo); }
+
+.pago-medio span { display: flex; flex-direction: column; }
+
+/* El radio de verdad queda accesible pero no se ve: la tarjetita es el control */
+.pago-medio input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.pago-medio:has(input:focus-visible) { outline: 2px solid var(--turquesa); outline-offset: 2px; }
+
+/* --- Tarjeta dibujada + campos --- */
+.pago-tarjeta {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 1.75rem;
+  align-items: start;
+  margin-bottom: 1.25rem;
+}
+
+.pago-simulado {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  margin: .85rem 0 0;
+  font-size: .825rem;
+  color: var(--gris-texto);
+  text-align: center;
+}
+
+.pago-simulado .icono { flex-shrink: 0; }
+
+/* --- Pago rechazado --- */
+.pago-rechazado {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--error-borde);
+  border-radius: var(--radio);
+  background: var(--error-suave);
+  color: #991B1B;
+  animation: sacudir .45s ease;
+}
+
+.pago-rechazado-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--error);
+  color: var(--blanco);
+}
+
+@keyframes sacudir {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@media (max-width: 1000px) {
+  .pago { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .pago-tarjeta { grid-template-columns: 1fr; justify-items: center; }
+  .pago-campos { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .pago-medios { grid-template-columns: 1fr; }
+  .pago-formulario { padding: 1.25rem; }
+}
+
+/* ==========================================================================
+   La tarjeta dibujada (frente y dorso, con giro en 3D)
+   ========================================================================== */
+
+.tarjeta-visual {
+  width: 300px;
+  max-width: 100%;
+  aspect-ratio: 1.586;   /* la proporción de una tarjeta real */
+  perspective: 1000px;
+}
+
+.tarjeta-visual-interior {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(.3, .7, .3, 1);
+}
+
+/* El giro: con la clase dada-vuelta, la tarjeta rota 180° y queda el dorso */
+.tarjeta-visual.dada-vuelta .tarjeta-visual-interior { transform: rotateY(180deg); }
+
+.tarjeta-cara {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.1rem 1.25rem;
+  border-radius: 16px;
+  color: var(--blanco);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 14px 30px rgba(15, 39, 71, .3);
+  overflow: hidden;
+}
+
+/* Un brillo diagonal para que parezca plástico */
+.tarjeta-cara::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgba(255, 255, 255, .18) 0%, transparent 40%);
+  pointer-events: none;
+}
+
+/* El color cambia según la marca que detecta el número */
+.tarjeta-frente { background: linear-gradient(135deg, #12424F, var(--azul)); transition: background .4s; }
+.tarjeta-frente.marca-visa { background: linear-gradient(135deg, #1A3A8F, #0F2747); }
+.tarjeta-frente.marca-mastercard { background: linear-gradient(135deg, #3B2A5E, #1B1B2F); }
+.tarjeta-frente.marca-amex { background: linear-gradient(135deg, #0E6B73, #0E4F58); }
+
+.tarjeta-dorso {
+  justify-content: flex-start;
+  padding: 1.25rem 0 0;
+  background: linear-gradient(135deg, #1B3A63, #0F2747);
+  transform: rotateY(180deg);
+}
+
+.tarjeta-fila {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tarjeta-chip {
+  width: 40px;
+  height: 30px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #F5D77A, #C9A23A);
+}
+
+.tarjeta-marca {
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: .04em;
+}
+
+.tarjeta-numero {
+  font-family: "Courier New", monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+
+.tarjeta-rotulo {
+  display: block;
+  font-size: .6rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  opacity: .7;
+}
+
+.tarjeta-dato {
+  display: block;
+  max-width: 170px;
+  overflow: hidden;
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tarjeta-banda { height: 40px; background: #0B0B0B; }
+
+.tarjeta-firma {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 34px;
+  margin: 1rem 1.25rem 0;
+  padding: 0 .75rem;
+  border-radius: 4px;
+  background: repeating-linear-gradient(-45deg, #F8F6F1, #F8F6F1 6px, #E9E5DC 6px, #E9E5DC 12px);
+  color: var(--azul);
+  font-family: "Courier New", monospace;
+  font-weight: 700;
+  letter-spacing: .15em;
+}
+
+.tarjeta-rotulo-dorso { margin: .4rem 1.25rem 0; text-align: right; }
+
+/* ==========================================================================
+   Datos del pago en el comprobante
+   ========================================================================== */
+
+.comprobante-pago { margin-top: 1.5rem; }
+
+.datos-pago {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0 0 1rem;
+}
+
+.datos-pago dt {
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--gris-texto);
+}
+
+.datos-pago dd { margin: .15rem 0 0; font-weight: 700; }
+
+.codigo-operacion { font-family: "Courier New", monospace; letter-spacing: .05em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-visual-interior { transition: none; }
+  .pago-rechazado { animation: none; }
+}

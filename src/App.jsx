@@ -27,6 +27,7 @@ import DetalleProducto from './views/DetalleProducto';
 import Ingresar from './views/Ingresar';
 import Registro from './views/Registro';
 import Carrito from './views/Carrito';
+import Pagar from './views/Pagar';
 import MisCompras from './views/MisCompras';
 import DetalleCompra from './views/DetalleCompra';
 import NoEncontrado from './views/NoEncontrado';
@@ -215,6 +216,14 @@ function App() {
             }
           />
           <Route
+            path="/pagar"
+            element={
+              <RutaProtegida usuario={usuario} rol="USER">
+                <Pagar carrito={carrito} setCarrito={setCarrito} cargando={cargandoCarrito} />
+              </RutaProtegida>
+            }
+          />
+          <Route
             path="/mis-compras"
             element={
               <RutaProtegida usuario={usuario} rol="USER">
@@ -278,7 +287,7 @@ function App() {
         </Routes>
       </main>
 
-      <Pie />
+      <Pie usuario={usuario} />
 
       {/* El cartelito flotante de confirmación / error */}
       {aviso && (

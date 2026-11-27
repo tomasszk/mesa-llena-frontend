@@ -60,6 +60,8 @@ src/
 ├── index.css         La paleta de Mesa Llena y los estilos base
 ├── App.css           Los estilos de cada componente
 ├── formato.js        Precios, fechas e imágenes en Base64
+├── tarjeta.js        Validaciones del formulario de pago (Luhn, vencimiento, marca)
+├── assets/           La foto de la portada del catálogo
 │
 ├── api/              El único lugar donde se escribe "fetch"
 │   ├── cliente.js        Arma la request, pone el token, traduce los errores
@@ -84,9 +86,10 @@ src/
 | `/productos/:id` | cualquiera | Detalle del juego con sus fotos |
 | `/ingresar` | cualquiera | Login |
 | `/registro` | cualquiera | Alta de cuenta de comprador |
-| `/carrito` | comprador | Carrito y checkout |
+| `/carrito` | comprador | Paso 1 de la compra: el carrito |
+| `/pagar` | comprador | Paso 2: pago simulado con tarjeta y checkout |
 | `/mis-compras` | comprador | Historial de compras |
-| `/mis-compras/:id` | comprador | Detalle de una compra |
+| `/mis-compras/:id` | comprador | Paso 3: comprobante con el detalle y el pago |
 | `/admin/productos` | tienda | Listado, stock, descuentos y baja |
 | `/admin/productos/nuevo` | tienda | Publicar un producto con sus fotos |
 | `/admin/productos/:id/editar` | tienda | Modificar la publicación |
@@ -126,7 +129,38 @@ justamente lo que no haría un estado de React.
 
 **La plata la calcula el backend.** El frontend nunca suma precios: muestra el
 `total` y los `subtotal` que vienen en la respuesta. Si cada lado hiciera su
-propia cuenta, podríamos mostrar un total distinto al que se cobra.
+propia cuenta, podríamos mostrar un total distinto al que se cobra. La única
+cuenta que hace el frontend es dividir ese total por las cuotas, para mostrar las
+opciones antes de pagar; el valor de la cuota que queda en la orden lo calcula
+el backend.
+
+## El pago
+
+El enunciado pide el checkout "sin procesamiento de pago", así que el pago es
+**simulado**: no se cobra nada. Igual funciona de punta a punta:
+
+1. **Carrito** → "Continuar al pago".
+2. **Pago** (`/pagar`) → crédito o débito, los datos de la tarjeta y las cuotas.
+   El formulario valida el número (algoritmo de Luhn), el vencimiento y el código
+   para avisar rápido si hay un error. La tarjeta dibujada se va completando y se
+   da vuelta al escribir el código de seguridad.
+3. El backend **vuelve a validar todo**, "cobra" con una pasarela simulada y
+   recién ahí crea la orden y descuenta el stock. Si la tarjeta se rechaza
+   responde **402**: no se crea la orden y el carrito queda igual.
+4. **Comprobante** → el detalle de la compra con la marca, los últimos 4 números,
+   las cuotas y el código de operación.
+
+El número completo y el código de seguridad no se guardan en ningún lado: ni en la
+base de datos ni en `localStorage`.
+
+| Tarjeta de prueba | Resultado |
+|---|---|
+| `4111 1111 1111 1111` (VISA) | Aprobada |
+| `5555 5555 5555 4444` (Mastercard) | Aprobada |
+| `4000 0000 0000 9995` | Rechazada: sin fondos |
+
+Cualquier nombre, un vencimiento futuro (por ejemplo `12/30`) y un código de 3
+dígitos.
 
 ## Dos detalles de la API que no son obvios
 

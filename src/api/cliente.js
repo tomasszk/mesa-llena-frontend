@@ -107,7 +107,12 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, conToken = false, esFormula
   }
 
   if (!respuesta.ok) {
-    throw new Error(await mensajeDeError(respuesta));
+    // Además del mensaje, el error lleva el código de estado: así una vista
+    // puede distinguir, por ejemplo, un pago rechazado (402) de un dato mal
+    // cargado (400).
+    const error = new Error(await mensajeDeError(respuesta));
+    error.status = respuesta.status;
+    throw error;
   }
 
   // 204 No Content (por ejemplo el DELETE de un producto) no trae cuerpo:
