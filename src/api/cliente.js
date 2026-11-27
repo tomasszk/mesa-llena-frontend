@@ -86,6 +86,10 @@ function mensajePorDefecto(status) {
 api.interceptors.response.use(
   (respuesta) => respuesta,
   (error) => {
+    // Lo cancelamos nosotros (ver get, más abajo): no es un error de red y no
+    // hay nada que traducir.
+    if (axios.isCancel(error)) return Promise.reject(error);
+
     // Sin respuesta: el backend está apagado, es otro puerto o el CORS no
     // dejó pasar el pedido.
     if (!error.response) {
@@ -126,8 +130,18 @@ async function pedir(config) {
    Atajos por método HTTP. Los módulos de api/ usan estos.
    -------------------------------------------------------------------------- */
 
-export function get(ruta, conToken = false) {
-  return pedir({ url: ruta, method: 'GET', conToken });
+/**
+ * GET. Es el único que recibe "senal", porque es el que piden los thunks de
+ * carga al abrir una pantalla.
+ *
+ * createAsyncThunk le da a cada thunk una "signal" (un AbortController). Si
+ * la vista llama a pedido.abort() en la limpieza de su useEffect, axios corta
+ * la request en el momento: el navegador no sigue descargando algo que ya
+ * nadie va a mostrar. Sin pasarle la señal a axios, el thunk se cancelaba
+ * pero la request seguía viajando igual.
+ */
+export function get(ruta, conToken = false, senal) {
+  return pedir({ url: ruta, method: 'GET', conToken, signal: senal });
 }
 
 export function post(ruta, cuerpo, conToken = false) {

@@ -27,7 +27,7 @@ import Cargando from '../components/Cargando';
 import Icono from '../components/Icono';
 import PasosCompra from '../components/PasosCompra';
 import { fechaHora, precio } from '../formato';
-import { cargarOrden } from '../store/ordenesSlice';
+import { buscarOrden, cargarOrden } from '../store/ordenesSlice';
 
 function DetalleCompra() {
   const { id } = useParams();
@@ -35,13 +35,15 @@ function DetalleCompra() {
 
   const recienComprada = ubicacion.state?.recienComprada === true;
 
-  const { actual, cargandoActual, errorActual: error } = useSelector((state) => state.ordenes);
+  const { cargandoActual, errorActual: error } = useSelector((state) => state.ordenes);
   const dispatch = useDispatch();
 
-  // El store puede tener otra orden (la que se miró antes): solo usamos la
-  // que corresponde al id de la URL.
-  const orden = actual && String(actual.id) === String(id) ? actual : null;
+  // La orden de esta dirección, si el store ya la tiene: la que se acaba de
+  // pagar o una de la página de "Mis compras". Puede haber otra orden en el
+  // store (la que se miró antes): buscarOrden solo devuelve la de este id.
+  const orden = useSelector((state) => buscarOrden(state.ordenes, id));
 
+  // Si ya la tenemos, el condition de cargarOrden ni siquiera la pide.
   useEffect(() => {
     const pedido = dispatch(cargarOrden(id));
     return () => pedido.abort();
@@ -55,7 +57,7 @@ function DetalleCompra() {
     );
   }
 
-  if (error || !orden) {
+  if (!orden) {
     return (
       <div className="contenedor">
         {/* Si la orden es de otra persona el backend responde 404, no 403: así

@@ -27,8 +27,8 @@ export function hacerCheckout(pago) {
 }
 
 /** Historial de compras del usuario logueado (el Page de Spring). */
-export function obtenerMisOrdenes({ page = 0, size = 10 } = {}) {
-  return get(`/orders/my?page=${page}&size=${size}`, true);
+export function obtenerMisOrdenes({ page = 0, size = 10 } = {}, senal) {
+  return get(`/orders/my?page=${page}&size=${size}`, true, senal);
 }
 
 /**
@@ -36,6 +36,6 @@ export function obtenerMisOrdenes({ page = 0, size = 10 } = {}) {
  * Si el id es de la orden de otra persona, el backend responde 404 y no 403:
  * así no le confirma a nadie que esa orden existe.
  */
-export function obtenerOrden(id) {
-  return get(`/orders/${id}`, true);
+export function obtenerOrden(id, senal) {
+  return get(`/orders/${id}`, true, senal);
 }

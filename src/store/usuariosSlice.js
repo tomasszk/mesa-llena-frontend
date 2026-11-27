@@ -9,8 +9,8 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as api from '../api/usuarios';
 
-export const cargarUsuarios = createAsyncThunk('usuarios/cargar', ({ page, size }) =>
-  api.obtenerUsuarios({ page, size }),
+export const cargarUsuarios = createAsyncThunk('usuarios/cargar', ({ page, size }, { signal }) =>
+  api.obtenerUsuarios({ page, size }, signal),
 );
 
 export const cambiarRol = createAsyncThunk('usuarios/cambiarRol', ({ id, role }) =>

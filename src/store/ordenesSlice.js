@@ -11,11 +11,34 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as api from '../api/ordenes';
 import { sesionCerrada } from './authSlice';
 
-export const cargarMisOrdenes = createAsyncThunk('ordenes/cargarMisOrdenes', ({ page, size }) =>
-  api.obtenerMisOrdenes({ page, size }),
+export const cargarMisOrdenes = createAsyncThunk(
+  'ordenes/cargarMisOrdenes',
+  ({ page, size }, { signal }) => api.obtenerMisOrdenes({ page, size }, signal),
 );
 
-export const cargarOrden = createAsyncThunk('ordenes/cargarOrden', (id) => api.obtenerOrden(id));
+/**
+ * Busca una orden en lo que ya tiene el store: la última que se pagó o se
+ * miró ("actual"), o la página de "Mis compras" ("lista"). Lo usan el
+ * detalle de la compra y el condition de cargarOrden.
+ */
+export function buscarOrden(ordenes, id) {
+  if (ordenes.actual && String(ordenes.actual.id) === String(id)) return ordenes.actual;
+  return ordenes.lista.find((orden) => String(orden.id) === String(id)) ?? null;
+}
+
+/**
+ * Detalle de una orden. El "condition" evita pedirla si el store ya la tiene:
+ * al terminar de pagar, el checkout ya devolvió la orden (quedó en "actual"),
+ * y al entrar desde "Mis compras" ya está en "lista". Solo va al backend si
+ * alguien escribe la dirección a mano.
+ */
+export const cargarOrden = createAsyncThunk(
+  'ordenes/cargarOrden',
+  (id, { signal }) => api.obtenerOrden(id, signal),
+  {
+    condition: (id, { getState }) => !buscarOrden(getState().ordenes, id),
+  },
+);
 
 /**
  * El checkout con el pago simulado.

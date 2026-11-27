@@ -1,12 +1,19 @@
 /* ==========================================================================
    productosSlice - el catálogo y la gestión de productos (entidad Product)
    --------------------------------------------------------------------------
-   Guarda tres cosas:
+   Guarda cuatro cosas:
    - "lista": la página de productos que se está viendo. La usan el catálogo
      y la tabla del panel de la tienda (nunca están las dos a la vez).
    - "detalle": el producto abierto en su página, con sus "relacionados".
+   - "dadosDeBaja": los productos que la tienda sacó del catálogo, para
+     poder reactivarlos.
    - "ocupado": si hay una operación de la tienda en curso (stock,
-     descuento, baja, alta o edición), para bloquear los botones.
+     descuento, baja, reactivación, alta o edición), para bloquear los
+     botones.
+
+   Los thunks de carga le pasan a axios la "signal" que les da
+   createAsyncThunk: así, cuando la vista cancela el pedido, también se corta
+   la request (ver api/cliente.js).
 
    Los filtros y la página que el usuario está mirando NO están acá: son de
    una sola vista y viven en el useState del catálogo. A Redux va lo que
@@ -19,21 +26,31 @@ import * as api from '../api/productos';
 /* ------------------------------- Lectura ------------------------------- */
 
 /** Una página del catálogo, con filtros: { page, size, categoryId, search, sort... } */
-export const cargarProductos = createAsyncThunk('productos/cargar', (filtros) =>
-  api.obtenerProductos(filtros),
+export const cargarProductos = createAsyncThunk('productos/cargar', (filtros, { signal }) =>
+  api.obtenerProductos(filtros, signal),
 );
 
-export const cargarProducto = createAsyncThunk('productos/cargarUno', (id) =>
-  api.obtenerProducto(id),
+export const cargarProducto = createAsyncThunk('productos/cargarUno', (id, { signal }) =>
+  api.obtenerProducto(id, signal),
 );
 
-/** Otros juegos de la misma categoría, para el final del detalle. */
+/**
+ * Juegos de una categoría, para el final del detalle. Pide uno de más porque
+ * uno de los que vuelven puede ser el que se está mirando: lo descarta la
+ * vista. Así, si el usuario pasa a otro juego de la misma categoría, esta
+ * lista sigue sirviendo y no se vuelve a pedir.
+ */
 export const cargarRelacionados = createAsyncThunk(
   'productos/cargarRelacionados',
-  async ({ categoryId, excluirId, cantidad }) => {
-    const pagina = await api.obtenerProductos({ categoryId, size: cantidad + 1 });
-    return (pagina.content ?? []).filter((p) => p.id !== excluirId).slice(0, cantidad);
+  async ({ categoryId, cantidad }, { signal }) => {
+    const pagina = await api.obtenerProductos({ categoryId, size: cantidad + 1 }, signal);
+    return pagina.content ?? [];
   },
+);
+
+/** Los productos dados de baja (solo la tienda). */
+export const cargarDadosDeBaja = createAsyncThunk('productos/cargarDadosDeBaja', (_, { signal }) =>
+  api.obtenerProductosDeBaja(signal),
 );
 
 /* --------------------------- Gestión (ADMIN) --------------------------- */
@@ -60,7 +77,22 @@ export const darDeBaja = createAsyncThunk('productos/darDeBaja', async (id) => {
   return id;
 });
 
-const OPERACIONES = [crearProducto, editarProducto, cambiarStock, cambiarDescuento, darDeBaja];
+/**
+ * Deshace la baja lógica: el producto vuelve al catálogo con las mismas
+ * fotos, precio y stock. El backend devuelve el producto reactivado.
+ */
+export const reactivar = createAsyncThunk('productos/reactivar', (id) =>
+  api.reactivarProducto(id),
+);
+
+const OPERACIONES = [
+  crearProducto,
+  editarProducto,
+  cambiarStock,
+  cambiarDescuento,
+  darDeBaja,
+  reactivar,
+];
 
 const productosSlice = createSlice({
   name: 'productos',
@@ -75,6 +107,10 @@ const productosSlice = createSlice({
     cargandoDetalle: false,
     errorDetalle: null,
     relacionados: [],
+
+    dadosDeBaja: [],
+    cargandoDadosDeBaja: false,
+    errorDadosDeBaja: null,
 
     ocupado: false,
   },
@@ -137,6 +173,26 @@ const productosSlice = createSlice({
       .addCase(darDeBaja.fulfilled, (state, action) => {
         state.lista = state.lista.filter((p) => p.id !== action.payload);
         if (state.totalElementos) state.totalElementos -= 1;
+      })
+
+      // Dados de baja
+      .addCase(cargarDadosDeBaja.pending, (state) => {
+        state.cargandoDadosDeBaja = true;
+        state.errorDadosDeBaja = null;
+      })
+      .addCase(cargarDadosDeBaja.fulfilled, (state, action) => {
+        state.cargandoDadosDeBaja = false;
+        state.dadosDeBaja = action.payload ?? [];
+      })
+      .addCase(cargarDadosDeBaja.rejected, (state, action) => {
+        if (action.meta.aborted) return;
+        state.cargandoDadosDeBaja = false;
+        state.errorDadosDeBaja = action.error.message;
+      })
+
+      // Reactivado: sale de la lista de dados de baja sin volver a pedirla.
+      .addCase(reactivar.fulfilled, (state, action) => {
+        state.dadosDeBaja = state.dadosDeBaja.filter((p) => p.id !== action.payload.id);
       });
 
     /*

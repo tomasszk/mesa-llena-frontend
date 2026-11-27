@@ -32,6 +32,7 @@ import MisCompras from './views/MisCompras';
 import DetalleCompra from './views/DetalleCompra';
 import NoEncontrado from './views/NoEncontrado';
 import AdminProductos from './views/admin/AdminProductos';
+import AdminProductosBaja from './views/admin/AdminProductosBaja';
 import FormularioProducto from './views/admin/FormularioProducto';
 import AdminCategorias from './views/admin/AdminCategorias';
 import AdminUsuarios from './views/admin/AdminUsuarios';
@@ -55,7 +56,11 @@ function App() {
      ------------------------------------------------------------------ */
   const esComprador = usuario?.role === 'USER';
   useEffect(() => {
-    if (esComprador) dispatch(cargarCarrito());
+    if (!esComprador) return;
+
+    // Si cierra la sesión antes de que llegue, cancelamos el pedido.
+    const pedido = dispatch(cargarCarrito());
+    return () => pedido.abort();
   }, [esComprador, dispatch]);
 
   /* ------------------------------------------------------------------
@@ -137,6 +142,14 @@ function App() {
             element={
               <RutaProtegida rol="ADMIN">
                 <AdminProductos />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/admin/productos/baja"
+            element={
+              <RutaProtegida rol="ADMIN">
+                <AdminProductosBaja />
               </RutaProtegida>
             }
           />

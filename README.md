@@ -72,7 +72,7 @@ src/
 │   ├── store.js          configureStore con todos los reducers
 │   ├── authSlice.js      La sesión (User)
 │   ├── usuariosSlice.js  La administración de cuentas (User, vista ADMIN)
-│   ├── productosSlice.js Catálogo, detalle y gestión (Product)
+│   ├── productosSlice.js Catálogo, detalle, gestión y dados de baja (Product)
 │   ├── categoriasSlice.js Las categorías (Category)
 │   ├── carritoSlice.js   El carrito (Cart)
 │   ├── ordenesSlice.js   Historial, detalle y pago (Order)
@@ -108,6 +108,7 @@ src/
 | `/mis-compras` | comprador | Historial de compras |
 | `/mis-compras/:id` | comprador | Paso 3: comprobante con el detalle y el pago |
 | `/admin/productos` | tienda | Listado, stock, descuentos y baja |
+| `/admin/productos/baja` | tienda | Productos dados de baja y botón para reactivarlos |
 | `/admin/productos/nuevo` | tienda | Publicar un producto con sus fotos |
 | `/admin/productos/:id/editar` | tienda | Modificar la publicación |
 | `/admin/categorias` | tienda | Ver y crear categorías |
@@ -166,6 +167,29 @@ JWT se guardaba en `localStorage`; la profesora indicó que en la tercera eso es
 prohibido. Ahora vive solo en el `authSlice` y el interceptor de axios lo lee de
 ahí para mandarlo en el header `Authorization: Bearer ...`. La consecuencia es
 que al recargar la página (F5) hay que volver a iniciar sesión.
+
+**Cada dato se pide una sola vez.** Revisamos todas las requests para no pedir dos
+veces lo mismo:
+
+- Las categorías las usan el catálogo, el pie y el panel de la tienda. El thunk
+  `cargarCategorias` tiene un `condition`: si el store ya las tiene (o las está
+  pidiendo), no sale ningún pedido.
+- Cuando una acción del backend ya devuelve el dato actualizado, el slice lo usa en
+  vez de volver a pedirlo: el carrito después de agregar, el producto después de
+  cambiar stock o descuento, la orden después de pagar, la lista de dados de baja
+  después de reactivar.
+- El comprobante busca la orden en el store (`buscarOrden`): la que se acaba de pagar
+  o una de la página de "Mis compras". `cargarOrden` tiene un `condition` y solo va
+  al backend si alguien escribe la dirección a mano.
+- En el detalle de un juego, los relacionados se piden por categoría. Si el usuario
+  pasa a otro juego de la misma categoría, la lista ya está y no se vuelve a pedir.
+- Los thunks de carga le pasan a axios la `signal` que les da `createAsyncThunk`.
+  Cuando la vista llama a `pedido.abort()` en la limpieza de su `useEffect` (cambió
+  el filtro o se fue de la pantalla), la request se corta de verdad.
+
+En modo desarrollo React monta cada componente dos veces a propósito (`StrictMode`).
+Como la limpieza cancela el primer pedido antes de que salga, en la pestaña Red del
+navegador se ve uno solo.
 
 **La plata la calcula el backend.** El frontend nunca suma precios: muestra el
 `total` y los `subtotal` que vienen en la respuesta. Si cada lado hiciera su

@@ -16,8 +16,8 @@ import * as api from '../api/categorias';
  */
 export const cargarCategorias = createAsyncThunk(
   'categorias/cargar',
-  async () => {
-    const pagina = await api.obtenerCategorias();
+  async (_, { signal }) => {
+    const pagina = await api.obtenerCategorias(signal);
     return pagina.content ?? [];
   },
   {

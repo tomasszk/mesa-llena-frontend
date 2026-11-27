@@ -16,8 +16,8 @@ import { eliminar, get, post, put } from './cliente';
  * Devuelve el carrito del usuario logueado.
  * Si todavía no tenía carrito, el backend le crea uno vacío.
  */
-export function obtenerCarrito() {
-  return get('/carts', true);
+export function obtenerCarrito(senal) {
+  return get('/carts', true, senal);
 }
 
 /**

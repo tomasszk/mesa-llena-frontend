@@ -15,7 +15,9 @@ import * as api from '../api/carrito';
 import { sesionCerrada } from './authSlice';
 import { pagar } from './ordenesSlice';
 
-export const cargarCarrito = createAsyncThunk('carrito/cargar', () => api.obtenerCarrito());
+export const cargarCarrito = createAsyncThunk('carrito/cargar', (_, { signal }) =>
+  api.obtenerCarrito(signal),
+);
 
 export const agregarAlCarrito = createAsyncThunk(
   'carrito/agregar',
@@ -60,6 +62,8 @@ const carritoSlice = createSlice({
         state.datos = action.payload;
       })
       .addCase(cargarCarrito.rejected, (state, action) => {
+        // Cancelado por App (cerró la sesión antes de que llegara): no es un error.
+        if (action.meta.aborted) return;
         state.cargando = false;
         state.error = action.error.message;
       });

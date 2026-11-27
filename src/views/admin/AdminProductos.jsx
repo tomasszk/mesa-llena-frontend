@@ -6,7 +6,7 @@
    - modificación de la publicación,
    - manejo del stock,
    - gestión de descuentos sobre productos individuales,
-   - baja del producto.
+   - baja del producto (los dados de baja se reactivan en AdminProductosBaja).
 
    El stock y el descuento se editan desde la misma tabla porque son las dos
    cosas que la tienda cambia más seguido, y el backend tiene un endpoint
@@ -122,7 +122,7 @@ function AdminProductos() {
     const confirmado = window.confirm(
       `¿Dar de baja "${producto.name}"?\n\n` +
         'Va a dejar de aparecer en el catálogo y se va a quitar de los carritos. ' +
-        'Las compras ya hechas no se tocan.',
+        'Las compras ya hechas no se tocan, y lo podés reactivar desde "Dados de baja".',
     );
     if (!confirmado) return;
 
@@ -130,7 +130,9 @@ function AdminProductos() {
 
     try {
       await dispatch(darDeBaja(producto.id)).unwrap();
-      dispatch(avisar('exito', `Diste de baja ${producto.name}.`));
+      dispatch(
+        avisar('exito', `Diste de baja ${producto.name}. Lo podés reactivar desde "Dados de baja".`),
+      );
 
       // Si era el último producto de la página, retrocedemos una página para
       // no quedar mirando una tabla vacía.
@@ -155,9 +157,14 @@ function AdminProductos() {
           </p>
         </div>
 
-        <Link to="/admin/productos/nuevo" className="boton">
-          + Publicar producto
-        </Link>
+        <div className="encabezado-acciones">
+          <Link to="/admin/productos/baja" className="boton boton-borde">
+            Dados de baja
+          </Link>
+          <Link to="/admin/productos/nuevo" className="boton">
+            + Publicar producto
+          </Link>
+        </div>
       </div>
 
       <Aviso tipo="error" alCerrar={() => setError('')}>

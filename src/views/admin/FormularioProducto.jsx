@@ -85,7 +85,8 @@ function FormularioProducto() {
     let cancelado = false;
 
     // unwrap() nos da el producto para llenar el borrador del formulario.
-    dispatch(cargarProducto(id))
+    const pedido = dispatch(cargarProducto(id));
+    pedido
       .unwrap()
       .then((producto) => {
         if (cancelado) return;
@@ -113,8 +114,10 @@ function FormularioProducto() {
         if (!cancelado) setCargando(false);
       });
 
+    // Si se cierra el formulario antes de que llegue, cortamos el pedido.
     return () => {
       cancelado = true;
+      pedido.abort();
     };
   }, [dispatch, id, esEdicion]);
 

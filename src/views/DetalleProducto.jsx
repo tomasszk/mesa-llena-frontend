@@ -105,26 +105,32 @@ function DetalleProducto() {
 
   /* ------------------------------------------------------------------
      Una vez que sabemos de qué categoría es el producto, pedimos otros de la
-     misma. Este efecto depende de la categoría y del id, no del objeto
-     producto entero: si dependiera del objeto se volvería a ejecutar en cada
-     render que lo reemplace, aunque la categoría sea la misma.
+     misma. Este efecto depende SOLO de la categoría: si el usuario pasa a un
+     juego relacionado (que es de la misma categoría), la lista que ya está
+     en el store sirve igual y no se vuelve a pedir. Lo único que cambia es
+     cuál se descarta por ser el que está mirando, y eso se calcula abajo.
+
+     Sale de "detalle" y no de "producto": mientras llega el juego nuevo,
+     "producto" queda en null, pero "detalle" sigue siendo el anterior. Si la
+     categoría saliera de "producto", pasaría de X a nada y de nada a X, y el
+     efecto se ejecutaría otra vez aunque la categoría sea la misma.
      ------------------------------------------------------------------ */
-  const categoriaId = producto?.categoryId;
+  const categoriaId = detalle?.categoryId;
 
   useEffect(() => {
     if (!categoriaId) return;
 
-    // Es contenido secundario: si falla, simplemente no se muestra la
-    // sección (el thunk saca de la lista el producto que ya estamos mirando).
+    // Es contenido secundario: si falla, simplemente no se muestra la sección.
     const pedido = dispatch(
-      cargarRelacionados({
-        categoryId: categoriaId,
-        excluirId: Number(id),
-        cantidad: RELACIONADOS,
-      }),
+      cargarRelacionados({ categoryId: categoriaId, cantidad: RELACIONADOS }),
     );
     return () => pedido.abort();
-  }, [dispatch, categoriaId, id]);
+  }, [dispatch, categoriaId]);
+
+  // Los de la misma categoría, sin el que se está mirando.
+  const otrosJuegos = relacionados
+    .filter((otro) => String(otro.id) !== String(id))
+    .slice(0, RELACIONADOS);
 
   async function agregar() {
     setAgregando(true);
@@ -358,12 +364,12 @@ function DetalleProducto() {
         )}
 
         {/* ================= Otros de la categoría ================= */}
-        {relacionados.length > 0 && (
+        {otrosJuegos.length > 0 && (
           <section className="relacionados">
             <h2>Más de {producto.categoryDescription}</h2>
 
             <div className="grilla-chica">
-              {relacionados.map((otro) => (
+              {otrosJuegos.map((otro) => (
                 <TarjetaChica key={otro.id} producto={otro} />
               ))}
             </div>
