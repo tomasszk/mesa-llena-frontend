@@ -45,7 +45,9 @@ function Ingresar({ alIniciarSesion }) {
 
     const esRutaDeTienda = volverA.startsWith('/admin');
     const esRutaDeComprador =
-      volverA.startsWith('/carrito') || volverA.startsWith('/mis-compras');
+      volverA.startsWith('/carrito') ||
+      volverA.startsWith('/pagar') ||
+      volverA.startsWith('/mis-compras');
 
     if (rol === 'ADMIN' && esRutaDeComprador) return inicio;
     if (rol === 'USER' && esRutaDeTienda) return inicio;

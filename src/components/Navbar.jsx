@@ -12,8 +12,8 @@
    el botón le daría un 403.
    ========================================================================== */
 
-import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Logo from './Logo';
 import Icono from './Icono';
 import { unidadesEnCarrito } from '../formato';
@@ -31,15 +31,30 @@ function Navbar({ usuario, carrito, alCerrarSesion }) {
     setMenuAbierto(false);
   }
 
+  /*
+   * Cerrar sesión, en dos pasos: primero vamos al catálogo y recién cuando
+   * la página ya cambió se borra la sesión.
+   *
+   * Si la borráramos en el mismo momento y el usuario estuviera en una vista
+   * protegida (Mis compras, por ejemplo), esa vista llegaría a dibujarse un
+   * instante sin sesión y RutaProtegida lo mandaría al login en vez de al
+   * catálogo. Por eso "saliendo" queda marcado y el efecto de abajo cierra la
+   * sesión cuando la ubicación ya es "/".
+   */
+  const [saliendo, setSaliendo] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!saliendo || pathname !== '/') return;
+
+    alCerrarSesion();
+    setSaliendo(false);
+  }, [saliendo, pathname, alCerrarSesion]);
+
   function salir() {
     cerrarMenu();
-
-    // Primero navegamos y después cerramos la sesión. Si lo hiciéramos al
-    // revés y el usuario estuviera parado en una vista protegida, por un
-    // instante quedaría sin sesión en una ruta que no puede ver, y
-    // RutaProtegida lo mandaría al login guardando esa ruta como "volver a".
+    setSaliendo(true);
     navegar('/');
-    alCerrarSesion();
   }
 
   return (

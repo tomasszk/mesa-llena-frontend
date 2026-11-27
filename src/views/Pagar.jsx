@@ -171,6 +171,10 @@ function Pagar({ carrito, setCarrito, cargando }) {
     } catch (e) {
       setError(e.message);
 
+      // Subimos la pantalla para que se vea el cartel del error, que está
+      // arriba de todo (el botón de pagar queda abajo).
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
       if (e.status === 402) {
         // La pasarela rechazó la tarjeta: el carrito sigue igual, que pruebe
         // con otra. Borramos el código de seguridad, como hace cualquier tienda.
