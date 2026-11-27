@@ -10,10 +10,11 @@
    sola, sin que nadie toque el código.
 
    Sobre el canvas: lo usamos como herramienta de cálculo, no para dibujar en
-   pantalla. El canvas nunca se agrega al documento; se crea en memoria, se
-   pinta la imagen adentro para poder leerle los píxeles, y lo único que sale
-   de acá es un string con un color. Ese color después entra como estado de
-   React, que es quien decide qué se ve. No estamos manipulando el DOM a mano.
+   pantalla. Es un OffscreenCanvas, un lienzo que NO pertenece al documento:
+   no se crea ningún elemento de la página ni se toca el DOM. La imagen se
+   lee con createImageBitmap, se pinta en ese lienzo para leerle los
+   píxeles, y lo único que sale de acá es un color. Ese color después entra
+   como estado de React, que es quien decide qué se ve.
    ========================================================================== */
 
 /** A qué tamaño reducimos la imagen antes de leerla. */
@@ -72,93 +73,78 @@ function aHsl(r, g, b) {
  * cuánto aparece: premia lo vivo sin dejar que gane un detalle de dos píxeles.
  */
 export function colorDominante(src) {
-  return new Promise((resolve) => {
-    if (!src) {
-      resolve(null);
-      return;
-    }
+  if (!src) return Promise.resolve(null);
 
-    const imagen = new Image();
+  // La foto llega como data URL (Base64). fetch también sabe leer ese tipo
+  // de dirección: la convertimos en un archivo (blob) y de ahí en un bitmap
+  // que se puede pintar en el lienzo, sin crear ningún <img>.
+  return fetch(src)
+    .then((respuesta) => respuesta.blob())
+    .then((archivo) => createImageBitmap(archivo))
+    .then((imagen) => {
+      const lienzo = new OffscreenCanvas(MUESTRA, MUESTRA);
+      const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(imagen, 0, 0, MUESTRA, MUESTRA);
 
-    imagen.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = MUESTRA;
-        canvas.height = MUESTRA;
+      const { data } = ctx.getImageData(0, 0, MUESTRA, MUESTRA);
 
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(imagen, 0, 0, MUESTRA, MUESTRA);
+      const peso = new Array(CAJONES).fill(0);
+      const suma_s = new Array(CAJONES).fill(0);
+      const suma_l = new Array(CAJONES).fill(0);
+      let utiles = 0;
 
-        const { data } = ctx.getImageData(0, 0, MUESTRA, MUESTRA);
+      const desde = Math.floor(MUESTRA * BORDE);
+      const hasta = MUESTRA - desde;
 
-        const peso = new Array(CAJONES).fill(0);
-        const suma_s = new Array(CAJONES).fill(0);
-        const suma_l = new Array(CAJONES).fill(0);
-        let utiles = 0;
+      for (let y = desde; y < hasta; y++) {
+        for (let x = desde; x < hasta; x++) {
+          const i = (y * MUESTRA + x) * 4;
 
-        const desde = Math.floor(MUESTRA * BORDE);
-        const hasta = MUESTRA - desde;
+          if (data[i + 3] < 200) continue; // píxel transparente
 
-        for (let y = desde; y < hasta; y++) {
-          for (let x = desde; x < hasta; x++) {
-            const i = (y * MUESTRA + x) * 4;
+          const { h, s, l } = aHsl(data[i], data[i + 1], data[i + 2]);
 
-            if (data[i + 3] < 200) continue; // píxel transparente
+          // Los casi blancos, casi negros y los grises no aportan identidad.
+          if (l < 0.15 || l > 0.9 || s < SATURACION_MINIMA) continue;
 
-            const { h, s, l } = aHsl(data[i], data[i + 1], data[i + 2]);
-
-            // Los casi blancos, casi negros y los grises no aportan identidad.
-            if (l < 0.15 || l > 0.9 || s < SATURACION_MINIMA) continue;
-
-            const cajon = Math.min(CAJONES - 1, Math.floor(h * CAJONES));
-            peso[cajon] += 1;
-            suma_s[cajon] += s;
-            suma_l[cajon] += l;
-            utiles += 1;
-          }
+          const cajon = Math.min(CAJONES - 1, Math.floor(h * CAJONES));
+          peso[cajon] += 1;
+          suma_s[cajon] += s;
+          suma_l[cajon] += l;
+          utiles += 1;
         }
-
-        if (utiles === 0) {
-          resolve(null); // imagen sin color definido (una foto en blanco y negro)
-          return;
-        }
-
-        let elegido = -1;
-        let mejorPuntaje = 0;
-
-        for (let c = 0; c < CAJONES; c++) {
-          if (peso[c] < utiles * PRESENCIA_MINIMA) continue;
-
-          const saturacionMedia = suma_s[c] / peso[c];
-          const puntaje = saturacionMedia * saturacionMedia * Math.sqrt(peso[c] / utiles);
-
-          if (puntaje > mejorPuntaje) {
-            mejorPuntaje = puntaje;
-            elegido = c;
-          }
-        }
-
-        if (elegido < 0) {
-          resolve(null);
-          return;
-        }
-
-        resolve({
-          h: Math.round((elegido + 0.5) * (360 / CAJONES)), // centro del cajón
-          s: Math.round((suma_s[elegido] / peso[elegido]) * 100),
-          l: Math.round((suma_l[elegido] / peso[elegido]) * 100),
-        });
-      } catch {
-        // getImageData falla si la imagen viene de otro dominio sin permiso.
-        // No es nuestro caso (las fotos llegan en Base64), pero si pasara
-        // preferimos quedarnos sin color antes que romper la pantalla.
-        resolve(null);
       }
-    };
 
-    imagen.onerror = () => resolve(null);
-    imagen.src = src;
-  });
+      if (utiles === 0) {
+        return null; // imagen sin color definido (una foto en blanco y negro)
+      }
+
+      let elegido = -1;
+      let mejorPuntaje = 0;
+
+      for (let c = 0; c < CAJONES; c++) {
+        if (peso[c] < utiles * PRESENCIA_MINIMA) continue;
+
+        const saturacionMedia = suma_s[c] / peso[c];
+        const puntaje = saturacionMedia * saturacionMedia * Math.sqrt(peso[c] / utiles);
+
+        if (puntaje > mejorPuntaje) {
+          mejorPuntaje = puntaje;
+          elegido = c;
+        }
+      }
+
+      if (elegido < 0) return null;
+
+      return {
+        h: Math.round((elegido + 0.5) * (360 / CAJONES)), // centro del cajón
+        s: Math.round((suma_s[elegido] / peso[elegido]) * 100),
+        l: Math.round((suma_l[elegido] / peso[elegido]) * 100),
+      };
+    })
+    // Si la imagen no se puede leer (rota, o un formato que el navegador no
+    // entiende) nos quedamos sin color antes que romper la pantalla.
+    .catch(() => null);
 }
 
 /**
